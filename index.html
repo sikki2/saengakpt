@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>생각PT — AI 너머, 나만의 창작 사고를 훈련합니다</title>
+  <meta name="description" content="AI 결과물 너머, 나만의 창작 사고를 훈련하는 5분 진단. 다빈치·에디슨·잡스·다이슨·테슬라·피카소·퀴리·반 고흐의 사고 렌즈로 사고력을 측정합니다." />
+  <meta property="og:title" content="생각PT — 나만의 창작 사고 훈련 서비스" />
+  <meta property="og:description" content="AI 결과물 너머, 5분이면 충분합니다." />
+  <meta property="og:type" content="website" />
+
+  <!-- 폰트: 본문 Pretendard / 헤드라인 Gmarket Sans -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+  <link rel="stylesheet" as="style" crossorigin href="https://hangeul.pstatic.net/hangeul_static/css/gmarket-sans.css" />
+
+  <link rel="stylesheet" href="css/main.css" />
+  <style>
+    /* index 전용 — 위인 카드 그리드 */
+    .mentor-card-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:4px; }
+    @media(max-width:640px){ .mentor-card-grid{ grid-template-columns:repeat(2,1fr); gap:10px; } }
+    .mentor-card-btn  {
+      background:#fff; border:2px solid var(--color-line); border-radius:16px;
+      padding:16px 10px 12px; text-align:center; cursor:pointer;
+      transition:border-color .18s ease, box-shadow .18s ease, transform .15s ease;
+      width:100%;
+    }
+    .mentor-card-btn:hover  { border-color:var(--card-color); box-shadow:0 4px 16px rgba(0,0,0,.08); transform:translateY(-2px); }
+    .mentor-card-btn.is-active { border-color:var(--card-color); box-shadow:0 0 0 3px color-mix(in srgb,var(--card-color) 18%,transparent); }
+    .mentor-card-icon { width:64px; height:64px; margin:0 auto 8px; border-radius:50%; overflow:hidden; }
+    .mentor-card-icon svg { width:100%; height:100%; }
+    .mentor-card-name { font-size:14px; font-weight:700; color:var(--color-ink); }
+    .mentor-card-style{ font-size:11px; font-weight:700; color:var(--card-color); letter-spacing:.04em; margin-top:2px; }
+    /* 패널 내 캐릭터 */
+    .mentor-panel-char{ width:80px; height:80px; border-radius:50%; overflow:hidden; flex-shrink:0; }
+    .mentor-panel-char svg{ width:100%; height:100%; }
+
+    /* ── A-2: 인터랙티브 온보딩 스텝 ── */
+    .onboarding-steps {
+      padding: 0 0 12px;
+      background: var(--color-bg, #fffbf5);
+    }
+    .ob-track {
+      display: flex;
+      align-items: flex-start;
+      gap: 0;
+      background: #fff;
+      border: 1.5px solid var(--color-line, #e5e7eb);
+      border-radius: 20px;
+      overflow: hidden;
+    }
+    .ob-step {
+      flex: 1;
+      min-width: 0;
+      border-right: 1.5px solid var(--color-line, #e5e7eb);
+      transition: background .2s;
+    }
+    .ob-step:last-child { border-right: none; }
+    .ob-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 18px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      text-align: left;
+      transition: background .15s;
+    }
+    .ob-header:hover { background: var(--color-bg-alt, #f9f6f1); }
+    .ob-circle {
+      flex-shrink: 0;
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 800;
+      background: var(--color-bg-alt, #f3f0eb);
+      color: var(--color-text-muted, #9ca3af);
+      border: 2px solid var(--color-line, #e5e7eb);
+      transition: background .2s, color .2s, border-color .2s, box-shadow .2s;
+    }
+    .ob-step.is-done .ob-circle {
+      background: #dcfce7; color: #15803d; border-color: #bbf7d0;
+      font-size: 0;
+    }
+    .ob-step.is-done .ob-circle::after { content: "✓"; font-size: 13px; }
+    .ob-step.is-active .ob-circle {
+      background: var(--color-amber-500, #f59e0b);
+      color: #fff;
+      border-color: var(--color-amber-500, #f59e0b);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-amber-500, #f59e0b) 22%, transparent);
+    }
+    .ob-step.is-active { background: color-mix(in srgb, var(--color-amber-500,#f59e0b) 4%, white); }
+    .ob-header-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+    .ob-label { font-size: 14px; font-weight: 700; color: var(--color-ink, #111827); }
+    .ob-time  { font-size: 11px; font-weight: 600; color: var(--color-text-muted, #9ca3af); }
+    .ob-step.is-active .ob-label { color: var(--color-amber-700, #b45309); }
+    .ob-step.is-active .ob-time  { color: var(--color-amber-500, #f59e0b); }
+    .ob-chevron {
+      font-size: 18px; color: var(--color-text-muted, #9ca3af);
+      transition: transform .2s; line-height: 1;
+    }
+    .ob-header[aria-expanded="true"] .ob-chevron { transform: rotate(90deg); }
+    .ob-detail { padding: 0 18px 18px; animation: obFadeIn .22s ease both; }
+    .ob-detail[hidden] { display: none; }
+    @keyframes obFadeIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .ob-desc {
+      font-size: 13px; color: var(--color-text-muted, #6b7280);
+      line-height: 1.65; margin-bottom: 10px;
+    }
+    .ob-chips {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      margin-bottom: 14px; padding: 0; list-style: none;
+    }
+    .ob-chips li {
+      font-size: 11px; font-weight: 700; padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--color-bg-alt, #f3f0eb);
+      color: var(--color-text-muted, #6b7280);
+    }
+    .ob-step.is-active .ob-chips li {
+      background: color-mix(in srgb, var(--color-amber-500,#f59e0b) 12%, white);
+      color: var(--color-amber-700, #b45309);
+    }
+    .ob-cta {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 13px; font-weight: 700;
+      color: var(--color-amber-700, #b45309);
+      text-decoration: none; padding: 7px 14px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--color-amber-500,#f59e0b) 14%, white);
+      transition: background .15s, transform .15s;
+    }
+    .ob-cta:hover {
+      background: color-mix(in srgb, var(--color-amber-500,#f59e0b) 24%, white);
+      transform: translateX(2px);
+    }
+    .ob-connector { display: none; }
+    @media (max-width: 640px) {
+      .ob-track { flex-direction: column; border-radius: 16px; }
+      .ob-step  { border-right: none; border-bottom: 1.5px solid var(--color-line, #e5e7eb); }
+      .ob-step:last-child { border-bottom: none; }
+    }
+
+    /* ── 재방문자 Hero 오버레이 ── */
+    .hero-returning      { display:none; }
+    .hero-returning.is-active { display:block; }
+    .hero-first.is-hidden     { display:none; }
+
+    .return-eyebrow      { font-size:13px; font-weight:700; letter-spacing:.08em; color:var(--color-text-muted); margin-bottom:10px; }
+    .return-mentor-row   { display:flex; align-items:center; gap:14px; margin-bottom:18px; }
+    .return-mentor-icon  { width:56px; height:56px; border-radius:50%; overflow:hidden; flex-shrink:0;
+                           background:color-mix(in srgb, var(--r-accent) 10%, white);
+                           border:2px solid color-mix(in srgb, var(--r-accent) 25%, white); }
+    .return-mentor-icon svg { width:100%; height:100%; }
+    .return-title        { font-family:"Gmarket Sans","Pretendard Variable",sans-serif;
+                           font-size:clamp(22px,5vw,32px); font-weight:700; color:var(--color-ink);
+                           line-height:1.35; margin-bottom:8px; }
+    .return-title em     { font-style:normal; color:var(--r-accent); }
+    .return-sub          { font-size:15px; color:var(--color-text-muted); margin-bottom:24px; line-height:1.6; }
+    .return-cta-row      { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; }
+    .return-cta-primary  { display:inline-flex; align-items:center; gap:6px; padding:14px 28px;
+                           border-radius:var(--radius-lg,16px); font-size:16px; font-weight:700;
+                           background:var(--r-accent); color:#fff; text-decoration:none;
+                           transition:opacity .15s; }
+    .return-cta-primary:hover { opacity:.88; }
+    .return-cta-ghost    { font-size:14px; font-weight:600; color:var(--color-text-muted); text-decoration:none;
+                           padding:14px 20px; border:1.5px solid var(--color-line); border-radius:var(--radius-lg,16px); }
+    .return-cta-ghost:hover { border-color:var(--color-ink); color:var(--color-ink); }
+    .return-streak       { font-size:12px; color:var(--color-text-muted); }
+    .return-streak strong{ color:var(--color-ink); }
+    /* ── 모바일 반응형 레이아웃 강제 수정 (추가된 코드) ── */
+@media (max-width: 768px) {
+  /* 1. 전체 틀(컨테이너)이 화면 밖으로 나가지 않게 고정 */
+  .container {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding-left: 20px !important;
+    padding-right: 20px !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden;
+  }
+
+  /* 2. 메인 헤드라인 텍스트 크기 모바일에 맞게 축소 */
+  .hero-title {
+    font-size: 28px !important;
+    line-height: 1.4 !important;
+  }
+  
+  /* 3. '혹시 이런 경험 있으세요?' (문제점 카드) 세로로 한 줄 배치 */
+  .problem-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 16px !important;
+  }
+
+  /* 4. '3단계 훈련' (솔루션) 세로 배치 및 화살표 방향 전환 */
+  .step-flow {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 16px !important;
+  }
+  .step-arrow {
+    transform: rotate(90deg); /* 모바일에서는 화살표를 아래(↓)로 회전 */
+    margin: 10px 0 !important;
+  }
+  .step {
+    width: 100% !important;
+  }
+
+  /* 5. '결정적 차별점' (AI vs 내 답변) 세로 배치 */
+  .diff-compare {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 16px !important;
+  }
+  .diff-vs {
+    margin: 8px 0 !important;
+  }
+
+  /* 6. 8명의 위인 미니 띠 가로 텍스트 자동 줄바꿈 */
+  .mentor-strip {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    gap: 10px 14px !important;
+  }
+}
+  </style>
+</head>
+<body>
+  <!-- ① HEADER -->
+  <header class="site-header" id="siteHeader">
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="생각PT 홈">
+        <span class="brand-mark">●</span>
+        <span class="brand-name">생각PT</span>
+      </a>
+      <nav class="header-nav" aria-label="주요 메뉴">
+        <a href="archive.html" class="nav-link">내 아카이브</a>
+        <a href="diagnose.html" class="btn btn-primary btn-sm">진단 시작</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- ② HERO -->
+    <section class="hero" aria-labelledby="heroTitle">
+      <div class="container hero-inner">
+        <!-- 첫 방문자 (기본 노출) -->
+        <div id="heroFirst" class="hero-first">
+          <p class="hero-eyebrow">창작 사고 진단 · AI 시대의 사고 훈련</p>
+          <h1 id="heroTitle" class="hero-title">
+            AI가 답을 주는 시대,<br />
+            <span class="hl">당신의 답</span>은 어디에 있습니까?
+          </h1>
+          <p class="hero-sub">
+            AI 결과물 너머, 나만의 창작 사고를 5분 만에 진단합니다.
+          </p>
+          <div class="hero-cta">
+            <a href="diagnose.html" class="btn btn-primary btn-lg">
+              5분 진단 시작
+              <span class="arrow">→</span>
+            </a>
+            <p class="hero-meta">진단 5분 · 비로그인 · 무료</p>
+          </div>
+        </div>
+
+        <!-- 재방문자 (JS로 교체) -->
+        <div id="heroReturning" class="hero-returning">
+          <p class="return-eyebrow">다시 오셨군요</p>
+          <div class="return-mentor-row">
+            <div class="return-mentor-icon" id="returnMentorIcon"></div>
+            <div>
+              <p class="return-title" id="returnTitle">―</p>
+            </div>
+          </div>
+          <p class="return-sub" id="returnSub">―</p>
+          <div class="return-cta-row">
+            <a href="train.html" id="returnTrainCta" class="return-cta-primary">오늘 훈련 시작 →</a>
+            <a href="result.html" class="return-cta-ghost">내 결과 보기</a>
+          </div>
+          <p class="return-streak" id="returnStreak"></p>
+        </div>
+
+        <!-- 위인 8인 미니 띠 -->
+        <ul class="mentor-strip" aria-label="훈련에 사용되는 사고 렌즈">
+          <li><span class="dot dot-connect"></span>다빈치 · 연결력</li>
+          <li><span class="dot dot-observe"></span>에디슨 · 관찰력</li>
+          <li><span class="dot dot-simplify"></span>잡스 · 단순화력</li>
+          <li><span class="dot dot-reverse"></span>다이슨 · 역발상력</li>
+          <li><span class="dot" style="background:var(--color-visualize)"></span>테슬라 · 시각화력</li>
+          <li><span class="dot" style="background:var(--color-deconstruct)"></span>피카소 · 해체력</li>
+          <li><span class="dot" style="background:var(--color-persist)"></span>퀴리 · 집요력</li>
+          <li><span class="dot" style="background:var(--color-translate)"></span>반 고흐 · 번역력</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ②-B ONBOARDING STEPS (Hero 바로 아래 · A-2) -->
+    <section class="onboarding-steps" id="onboardingSteps" aria-label="3단계 사용 흐름">
+      <div class="container">
+        <div class="ob-track">
+
+          <!-- STEP 1 · 진단 -->
+          <div class="ob-step" id="obStep1" data-step="1">
+            <button class="ob-header" aria-expanded="true" aria-controls="obDetail1">
+              <span class="ob-circle" id="obCircle1">1</span>
+              <div class="ob-header-text">
+                <span class="ob-label">진단</span>
+                <span class="ob-time">5분</span>
+              </div>
+              <span class="ob-chevron" aria-hidden="true">›</span>
+            </button>
+            <div class="ob-detail" id="obDetail1">
+              <p class="ob-desc">시나리오 5문항 + 주관식 1문항으로 4가지 창작 스타일 중 강점을 파악합니다.</p>
+              <ul class="ob-chips">
+                <li>연결력</li><li>관찰력</li><li>단순화력</li><li>역발상력</li>
+              </ul>
+              <a href="diagnose.html" class="ob-cta" id="obCta1">진단 시작 →</a>
+            </div>
+          </div>
+
+          <div class="ob-connector" id="obConn1" aria-hidden="true"></div>
+
+          <!-- STEP 2 · 훈련 -->
+          <div class="ob-step" id="obStep2" data-step="2">
+            <button class="ob-header" aria-expanded="false" aria-controls="obDetail2">
+              <span class="ob-circle" id="obCircle2">2</span>
+              <div class="ob-header-text">
+                <span class="ob-label">훈련</span>
+                <span class="ob-time">15분</span>
+              </div>
+              <span class="ob-chevron" aria-hidden="true">›</span>
+            </button>
+            <div class="ob-detail" id="obDetail2" hidden>
+              <p class="ob-desc">8명의 위인 사고 렌즈로 5단 질문에 답하며 사고의 깊이를 채웁니다. AI 초안과 직접 비교할 수 있습니다.</p>
+              <ul class="ob-chips">
+                <li>다빈치</li><li>에디슨</li><li>잡스</li><li>+ 5명</li>
+              </ul>
+              <a href="train.html" class="ob-cta" id="obCta2">훈련 시작 →</a>
+            </div>
+          </div>
+
+          <div class="ob-connector" id="obConn2" aria-hidden="true"></div>
+
+          <!-- STEP 3 · 아카이브 -->
+          <div class="ob-step" id="obStep3" data-step="3">
+            <button class="ob-header" aria-expanded="false" aria-controls="obDetail3">
+              <span class="ob-circle" id="obCircle3">3</span>
+              <div class="ob-header-text">
+                <span class="ob-label">아카이브</span>
+                <span class="ob-time">기록</span>
+              </div>
+              <span class="ob-chevron" aria-hidden="true">›</span>
+            </button>
+            <div class="ob-detail" id="obDetail3" hidden>
+              <p class="ob-desc">훈련이 쌓일수록 사고력 변화가 시각화됩니다. 배지, 성장 리포트, 스트릭 캘린더로 성장을 확인합니다.</p>
+              <ul class="ob-chips">
+                <li>성장 리포트</li><li>스트릭</li><li>배지</li>
+              </ul>
+              <a href="archive.html" class="ob-cta" id="obCta3">아카이브 보기 →</a>
+            </div>
+          </div>
+
+        </div><!-- /ob-track -->
+      </div>
+    </section>
+
+    <!-- ③ PROBLEM -->
+    <section class="section problem" aria-labelledby="problemTitle">
+      <div class="container">
+        <h2 id="problemTitle" class="section-title">혹시, 이런 경험 있으세요?</h2>
+        <p class="section-sub">AI를 잘 쓰는 시대에도, 결과물의 차별성은 사람의 몫입니다.</p>
+
+        <ul class="problem-grid" role="list">
+          <li class="problem-card">
+            <span class="problem-num">01</span>
+            <p class="problem-quote">"AI가 뽑아준 아이디어,<br />어딘가 다 비슷합니다."</p>
+            <p class="problem-tag">— 마케팅 2년차</p>
+          </li>
+          <li class="problem-card">
+            <span class="problem-num">02</span>
+            <p class="problem-quote">"기획안에 '기존과 다를 게<br />없다'는 피드백을 받았습니다."</p>
+            <p class="problem-tag">— 콘텐츠 기획자</p>
+          </li>
+          <li class="problem-card">
+            <span class="problem-num">03</span>
+            <p class="problem-quote">"발표 자료를 줄여야 하는데<br />무엇을 뺄지 모르겠습니다."</p>
+            <p class="problem-tag">— 취업 준비생</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ④ SOLUTION -->
+    <section class="section solution" aria-labelledby="solutionTitle">
+      <div class="container">
+        <h2 id="solutionTitle" class="section-title">3단계로 사고를 훈련합니다</h2>
+        <p class="section-sub">진단 → 훈련 → 아카이브. 누적될수록 변화가 보입니다.</p>
+
+        <ol class="step-flow" role="list">
+          <li class="step">
+            <span class="step-num">1</span>
+            <h3 class="step-title">진단</h3>
+            <p class="step-time">5분</p>
+            <p class="step-desc">시나리오 5문항과 주관식 1문항으로 4가지 창작 스타일 중 강점 스타일을 파악합니다.</p>
+          </li>
+          <li class="step-arrow" aria-hidden="true">→</li>
+          <li class="step">
+            <span class="step-num">2</span>
+            <h3 class="step-title">훈련</h3>
+            <p class="step-time">15분</p>
+            <p class="step-desc">위인 렌즈를 빌려 5단 질문에 답하며 사고의 깊이를 채워갑니다.</p>
+          </li>
+          <li class="step-arrow" aria-hidden="true">→</li>
+          <li class="step">
+            <span class="step-num">3</span>
+            <h3 class="step-title">아카이브</h3>
+            <p class="step-time">기록</p>
+            <p class="step-desc">훈련 결과가 누적되어, 시간에 따른 사고력 변화를 시각화합니다.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ⑤ MENTORS -->
+    <section class="section mentors" aria-labelledby="mentorsTitle">
+      <div class="container">
+        <h2 id="mentorsTitle" class="section-title">
+          8명의 사고 렌즈로<br />당신의 창작 사고를 훈련합니다
+        </h2>
+        <p class="section-sub">위인의 어록이 아닌, 사고 방식을 빌립니다.</p>
+
+        <!-- 위인 카드 그리드 -->
+        <div class="mentor-card-grid" id="mentorCardGrid" role="list"></div>
+
+        <!-- 선택 패널 -->
+        <div class="mentor-panel" id="mentorPanel" role="tabpanel" aria-live="polite">
+          <!-- JS로 동적 채움 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ⑥ DIFFERENTIATOR -->
+    <section class="section diff" aria-labelledby="diffTitle">
+      <div class="container">
+        <p class="diff-eyebrow">결정적 차별점</p>
+        <h2 id="diffTitle" class="section-title">
+          AI 답변과 당신의 답변,<br />나란히 비교합니다
+        </h2>
+        <p class="section-sub">다른 진단은 점수만 보여줍니다. 생각PT는 <strong>차이</strong>를 보여줍니다.</p>
+
+        <div class="diff-compare">
+          <article class="diff-card diff-ai">
+            <header class="diff-card-head">
+              <span class="diff-label">ChatGPT 초안</span>
+            </header>
+            <p class="diff-body">"브랜드 인지도 향상을 위한 SNS 콘텐츠 전략을 다각도로 모색하여…"</p>
+            <p class="diff-tag">일반적 · 추상적</p>
+          </article>
+
+          <div class="diff-vs" aria-hidden="true">VS</div>
+
+          <article class="diff-card diff-mine">
+            <header class="diff-card-head">
+              <span class="diff-label">내가 만든 답</span>
+            </header>
+            <p class="diff-body">"퇴근길 지하철 5분 안에 끝낼 수 있는 '오늘의 한 컷' 시리즈로,
+              매일 같은 시각 동일 위치 인증을 유도해 일상 루틴 안에 브랜드를 끼워넣겠다."</p>
+            <p class="diff-tag">구체적 · 실행 가능</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ⑦ FINAL CTA -->
+    <section class="section final-cta" aria-labelledby="finalCtaTitle">
+      <div class="container final-cta-inner">
+        <h2 id="finalCtaTitle" class="final-cta-title">5분이면 충분합니다.</h2>
+        <p class="final-cta-sub">지금 시작하면, 오늘 안에 결과를 받아볼 수 있습니다.</p>
+        <a href="diagnose.html" class="btn btn-primary btn-lg">
+          지금 진단 시작
+          <span class="arrow">→</span>
+        </a>
+        <p class="final-cta-meta">회원가입 없이 바로 시작 · 결과는 브라우저에만 저장됩니다.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ⑧ FOOTER -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-mark">●</span>
+        <span class="brand-name">생각PT</span>
+        <p class="footer-tag">AI 너머의 사고를 훈련하는 도구</p>
+      </div>
+      <ul class="footer-links" role="list">
+        <li><a href="#" class="footer-link">데이터 정책</a></li>
+        <li><a href="#" class="footer-link">자주 묻는 질문</a></li>
+        <li><a href="mailto:hello@saengakpt.com" class="footer-link">문의</a></li>
+      </ul>
+      <p class="footer-copy">© 2026 생각PT. 모든 진단 결과는 로그인 없이 브라우저에만 저장됩니다.</p>
+    </div>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/icons.js"></script>
+  <!-- 페이지 전용 인터랙션 스크립트 -->
+  <script>
+    const MENTOR_PREVIEW = {
+      davinci: {
+        name: "다빈치",
+        style: "연결력",
+        color: "var(--color-connect)",
+        question: "전혀 다른 두 분야를 합치면 무엇이 보일까?",
+        intro: "해부학과 회화, 공학과 예술을 넘나든 사고. 관계없어 보이는 것들을 연결할 때 새로운 것이 탄생합니다."
+      },
+      edison: {
+        name: "에디슨",
+        style: "관찰력",
+        color: "var(--color-observe)",
+        question: "작은 차이를 끝까지 파보면 무엇이 나올까?",
+        intro: "전구 한 개를 위해 6,000번을 실험한 사고. 작은 차이에 집착하고 끝까지 파고드는 힘입니다."
+      },
+      jobs: {
+        name: "잡스",
+        style: "단순화력",
+        color: "var(--color-simplify)",
+        question: "뺐을 때 더 강해지는 건 무엇인가?",
+        intro: "초기 아이팟에 버튼을 하나만 남긴 사고. 빼는 것이 아니라 본질을 찾는 일입니다."
+      },
+      dyson:   { name:"다이슨",  style:"역발상력", color:"var(--color-reverse)",     question:"당연하다고 여긴 가정을 뒤집으면?",                    intro:"'왜 청소기에 먼지봉투가 있어야 하지?'에서 출발한 사고. 당연한 것을 의심하는 데서 시작됩니다." },
+      tesla:   { name:"테슬라",  style:"시각화력", color:"var(--color-visualize)",   question:"머릿속에서 완성하면 현실에서 무너지지 않는다",         intro:"물리적 실험 없이 머릿속에서 모터를 돌리고 부품이 닳는 것까지 봤습니다. 상상과 현실의 간격을 줄이는 힘입니다." },
+      picasso: { name:"피카소",  style:"해체력",   color:"var(--color-deconstruct)", question:"한 번 부수지 않으면 새로 만들 수 없다",               intro:"얼굴을 정면과 측면으로 동시에 그린 사고. 당연한 구조를 해체하고 다시 배치할 때 기존에 없던 것이 나타납니다." },
+      curie:   { name:"퀴리",    style:"집요력",   color:"var(--color-persist)",     question:"포기하지 않고 계속 보는 것 자체가 발견이다",           intro:"남들이 무시한 방사선 현상을 4년간 파고들어 두 번의 노벨상을 받았습니다. 끝까지 들여다보는 힘입니다." },
+      gogh:    { name:"반 고흐", style:"번역력",   color:"var(--color-translate)",   question:"느끼는 것을 형태로 만들 때 창작이 시작된다",           intro:"밀밭의 불안을 소용돌이치는 붓질로, 외로움을 빛바랜 색으로 번역했습니다. 감각을 형태로 바꾸는 힘입니다." },
+    };
+
+    const grid  = document.getElementById("mentorCardGrid");
+    const panel = document.getElementById("mentorPanel");
+
+    grid.innerHTML = Object.keys(MENTOR_PREVIEW).map(key => {
+      const m = MENTOR_PREVIEW[key];
+      return `<button type="button" class="mentor-card-btn${key==="davinci"?" is-active":""}"
+        data-key="${key}" style="--card-color:${m.color}">
+        <div class="mentor-card-icon">${getMentorIcon(key)}</div>
+        <p class="mentor-card-name">${m.name}</p>
+        <p class="mentor-card-style">${m.style}</p>
+      </button>`;
+    }).join("");
+
+    function renderPanel(key) {
+      const m = MENTOR_PREVIEW[key];
+      panel.innerHTML = `
+        <div class="mentor-panel-inner" style="--accent:${m.color}">
+          <div class="mentor-meta" style="display:flex;align-items:center;gap:16px;margin-bottom:4px">
+            <div class="mentor-panel-char">${getMentorIcon(key)}</div>
+            <div>
+              <span class="mentor-style-badge">${m.style}</span>
+              <h3 class="mentor-name">${m.name}</h3>
+            </div>
+          </div>
+          <p class="mentor-question">"${m.question}"</p>
+          <p class="mentor-intro">${m.intro}</p>
+          <a href="train.html?mentor=${key}" class="mentor-cta">이 렌즈로 훈련하기 →</a>
+        </div>`;
+    }
+
+    grid.querySelectorAll(".mentor-card-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        grid.querySelectorAll(".mentor-card-btn").forEach(b => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        renderPanel(btn.dataset.key);
+      });
+    });
+
+    renderPanel("davinci");
+
+    /* ── 재방문자 분기 ──────────────────────────────────── */
+    (function checkReturning() {
+      // storage.js / data.js 없으면 skip (index는 독립적으로도 열릴 수 있음)
+      if (typeof SaengakStorage === "undefined" || typeof MENTORS === "undefined") return;
+
+      const diag     = SaengakStorage.getDiagnosis();
+      const sessions = SaengakStorage.getSessions();
+      if (!diag || !diag.topMentor) return;   // 진단 없으면 첫 방문자 유지
+
+      const mentor   = MENTORS[diag.topMentor];
+      if (!mentor) return;
+
+      // 스트릭 계산
+      function calcStreak(sessions) {
+        if (!sessions || sessions.length === 0) return 0;
+        const today   = new Date(); today.setHours(0,0,0,0);
+        const days    = new Set(sessions.map(s => {
+          const d = new Date(s.date); d.setHours(0,0,0,0); return d.getTime();
+        }));
+        let streak = 0, cur = today.getTime();
+        while (days.has(cur)) { streak++; cur -= 86400000; }
+        return streak;
+      }
+
+      const streak       = calcStreak(sessions);
+      const sessionCount = sessions.length;
+      const accentVar    = "var(" + mentor.colorVar + ")";
+
+      // 재방문자 Hero 노출
+      document.getElementById("heroFirst").classList.add("is-hidden");
+      const ret = document.getElementById("heroReturning");
+      ret.classList.add("is-active");
+      ret.style.setProperty("--r-accent", accentVar);
+
+      // 위인 아이콘
+      document.getElementById("returnMentorIcon").innerHTML = getMentorIcon(mentor.id);
+
+      // 타이틀
+      const titles = [
+        sessionCount === 0
+          ? mentor.name + "형 창작자,<br>오늘 첫 훈련을 시작해볼까요?"
+          : mentor.name + "형 창작자,<br>오늘도 사고를 단련할 시간입니다.",
+      ];
+      document.getElementById("returnTitle").innerHTML = titles[0];
+
+      // 서브 카피
+      const subs = sessionCount === 0
+        ? "진단은 완료됐습니다. 15분 훈련으로 <strong>" + mentor.styleName + "</strong>을(를) 직접 써보세요."
+        : "지금까지 <strong>" + sessionCount + "회</strong> 훈련했습니다. 한 회씩 쌓일수록 차이가 납니다.";
+      document.getElementById("returnSub").innerHTML = subs;
+
+      // CTA href
+      document.getElementById("returnTrainCta").href = "train.html?mentor=" + mentor.id;
+
+      // 스트릭 문구
+      const streakEl = document.getElementById("returnStreak");
+      if (streak >= 2) {
+        streakEl.innerHTML = "🔥 <strong>" + streak + "일 연속</strong> 훈련 중입니다.";
+      } else if (sessionCount > 0) {
+        const last = new Date(sessions[0].date);
+        const dayAgo = Math.floor((Date.now() - last.getTime()) / 86400000);
+        streakEl.innerHTML = dayAgo === 0
+          ? "오늘 훈련을 이미 완료했습니다. 한 번 더 도전해보세요."
+          : "<strong>" + dayAgo + "일 전</strong> 마지막 훈련 · 오늘 다시 시작하면 스트릭이 시작됩니다.";
+      }
+    })();
+
+
+
+    /* ── A-2: 온보딩 스텝 인터랙션 ─────────────────────────────
+       1) localStorage 상태 읽어 완료/현재 단계 자동 하이라이트
+       2) 헤더 클릭 → 아코디언 토글
+       3) 현재 활성 단계의 CTA를 진단/훈련/아카이브에 맞게 동적 업데이트
+    ──────────────────────────────────────────────────────────── */
+    (function initOnboardingSteps() {
+      const hasDiag     = typeof SaengakStorage !== "undefined" && !!SaengakStorage.getDiagnosis();
+      const hasSessions = typeof SaengakStorage !== "undefined" &&
+                          SaengakStorage.getSessions() && SaengakStorage.getSessions().length > 0;
+
+      // 완료 상태 결정
+      // step1(진단) done = hasDiag
+      // step2(훈련) done = hasSessions
+      // step3(아카이브) done = 불가(항상 열려 있음, 훈련 있으면 active)
+      const stepStates = [
+        { el: document.getElementById("obStep1"), done: hasDiag,     active: !hasDiag },
+        { el: document.getElementById("obStep2"), done: hasSessions,  active: hasDiag && !hasSessions },
+        { el: document.getElementById("obStep3"), done: false,        active: hasSessions },
+      ];
+
+      // 현재 활성 단계 인덱스 (없으면 0)
+      let activeIdx = stepStates.findIndex(s => s.active);
+      if (activeIdx < 0) activeIdx = 2; // 다 완료됐으면 3단계 강조
+
+      // 상태 클래스 적용
+      stepStates.forEach((s, i) => {
+        if (!s.el) return;
+        if (s.done) s.el.classList.add("is-done");
+        if (i === activeIdx) s.el.classList.add("is-active");
+      });
+
+      // 활성 단계만 펼침, 나머지 닫기
+      [1, 2, 3].forEach(n => {
+        const detail = document.getElementById("obDetail" + n);
+        const header = detail && detail.closest(".ob-step").querySelector(".ob-header");
+        if (!detail) return;
+        const isActive = (n - 1) === activeIdx;
+        detail.hidden = !isActive;
+        if (header) header.setAttribute("aria-expanded", isActive ? "true" : "false");
+      });
+
+      // CTA 링크 동적 업데이트
+      if (hasDiag && typeof SaengakStorage !== "undefined") {
+        const diag = SaengakStorage.getDiagnosis();
+        if (diag && diag.topMentor) {
+          const cta2 = document.getElementById("obCta2");
+          if (cta2) cta2.href = "train.html?mentor=" + diag.topMentor;
+        }
+      }
+
+      // 아코디언 토글
+      document.querySelectorAll(".ob-header").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const detailId = btn.getAttribute("aria-controls");
+          const detail   = document.getElementById(detailId);
+          if (!detail) return;
+
+          const isOpen = btn.getAttribute("aria-expanded") === "true";
+
+          if (isOpen) {
+            // 닫기
+            detail.hidden = true;
+            btn.setAttribute("aria-expanded", "false");
+          } else {
+            // 열기 — 다른 패널 닫기
+            document.querySelectorAll(".ob-detail").forEach(d => { d.hidden = true; });
+            document.querySelectorAll(".ob-header").forEach(b => { b.setAttribute("aria-expanded", "false"); });
+            detail.hidden = false;
+            btn.setAttribute("aria-expanded", "true");
+          }
+        });
+      });
+    })();
+
+    // 헤더 스크롤 효과
+    const header = document.getElementById("siteHeader");
+    let lastY = 0;
+    window.addEventListener("scroll", () => {
+      const y = window.scrollY;
+      if (y > 8) header.classList.add("is-scrolled");
+      else header.classList.remove("is-scrolled");
+      lastY = y;
+    }, { passive: true });
+
+    // 섹션 fade-in (IntersectionObserver)
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) {
+          e.target.classList.add("is-visible");
+          io.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.12 });
+
+    document.querySelectorAll(".section, .problem-card, .step, .mentor-panel").forEach(el => {
+      el.classList.add("reveal");
+      io.observe(el);
+    });
+  </script>
+</body>
+</html>

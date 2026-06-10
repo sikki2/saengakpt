@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>생각PT — 창작 사고 진단</title>
+  <meta name="description" content="5분 만에 끝나는 창작 사고 진단. 시나리오 5문항 + 주관식 1문항." />
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+  <link rel="stylesheet" href="https://hangeul.pstatic.net/hangeul_static/css/gmarket-sans.css" />
+  <link rel="stylesheet" href="css/main.css" />
+  <style>
+    /* ── 진단 완료 화면 ── */
+    .diag-complete-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 40px 24px 60px;
+      animation: fadeUp var(--dur-slow, 560ms) var(--ease-out, cubic-bezier(0.16,1,0.3,1)) both;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 위인 아이콘 원형 컨테이너 */
+    .diag-complete-icon {
+      width: 108px;
+      height: 108px;
+      border-radius: 50%;
+      overflow: hidden;
+      background: color-mix(in srgb, var(--mentor-accent) 10%, white);
+      border: 2px solid color-mix(in srgb, var(--mentor-accent) 30%, white);
+      box-shadow: 0 12px 32px color-mix(in srgb, var(--mentor-accent) 20%, transparent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+    .diag-complete-icon svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 배지 */
+    .diag-complete-badge {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      opacity: 0.85;
+    }
+
+    /* 타이틀 */
+    .diag-complete-title {
+      font-family: "Gmarket Sans", sans-serif;
+      font-size: clamp(22px, 5vw, 30px);
+      line-height: 1.4;
+      color: var(--color-ink, #1F2937);
+      margin-bottom: 16px;
+    }
+    .diag-complete-title em {
+      font-style: normal;
+      font-weight: 700;
+    }
+
+    /* 스타일 칩 */
+    .diag-complete-style {
+      margin-bottom: 20px;
+    }
+    .diag-complete-style-chip {
+      display: inline-block;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: 100px;
+    }
+
+    /* 슬로건 */
+    .diag-complete-slogan {
+      font-size: 15px;
+      line-height: 1.65;
+      color: var(--color-ink-soft, #374151);
+      max-width: 340px;
+      margin-bottom: 32px;
+      font-style: italic;
+    }
+
+    /* CTA 버튼 */
+    .diag-complete-cta {
+      display: inline-block;
+      text-decoration: none;
+      padding: 14px 36px;
+      border-radius: var(--radius-lg, 16px);
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    /* 서브 텍스트 */
+    .diag-complete-sub {
+      font-size: 12px;
+      color: var(--color-text-muted, #6B7280);
+    }
+  </style>
+</head>
+<body class="page-diagnose">
+  <!-- HEADER -->
+  <header class="site-header is-scrolled" id="siteHeader">
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="생각PT 홈">
+        <span class="brand-mark">●</span>
+        <span class="brand-name">생각PT</span>
+      </a>
+      <a href="index.html" class="diag-close" aria-label="진단 닫고 홈으로">×</a>
+    </div>
+  </header>
+
+  <!-- 진행률 바 -->
+  <div class="diag-progress-wrap" aria-hidden="false">
+    <div class="container">
+      <div class="diag-progress-meta">
+        <span id="stepLabel" class="diag-step-label">Step 1/6</span>
+        <span id="stepPct" class="diag-step-pct">17%</span>
+      </div>
+      <div class="diag-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="17" id="progressBar">
+        <div class="diag-progress-fill" id="progressFill" style="width:17%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 진단 컨테이너 -->
+  <main class="diag-main">
+    <div class="container diag-container">
+      <!-- 동적 슬롯 -->
+      <section id="diagSlot" class="diag-slot" aria-live="polite"></section>
+    </div>
+  </main>
+
+  <!-- 하단 Sticky 액션 바 -->
+  <div class="diag-action-bar">
+    <div class="container diag-action-inner">
+      <button type="button" class="btn btn-ghost" id="btnPrev" disabled>← 이전</button>
+      <button type="button" class="btn btn-primary" id="btnNext" disabled>다음 →</button>
+    </div>
+  </div>
+
+  <!-- 데이터·로직 -->
+  <script src="js/data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/icons.js"></script>
+
+  <!-- 진단 진행 컨트롤러 -->
+  <script>
+    /* ---------- 상태 ---------- */
+    // 페이지 로드 시 20문항 중 10개 랜덤 추출 (고정 — 뒤로가기해도 변하지 않음)
+    const PICKED_QUESTIONS = pickDiagnosisQuestions(10);
+
+    const state = {
+      step:  0,          // 0~9: Q1~Q10, 10: Q6(주관식)
+      total: 11,         // 10문항 + 주관식 1
+      answers: {},       // { Q1:'a', Q2:'b', ... } displayId 기준
+      q6: "",
+    };
+
+    /* ---------- DOM ---------- */
+    const slot       = document.getElementById("diagSlot");
+    const btnPrev    = document.getElementById("btnPrev");
+    const btnNext    = document.getElementById("btnNext");
+    const stepLabel  = document.getElementById("stepLabel");
+    const stepPct    = document.getElementById("stepPct");
+    const progressFill = document.getElementById("progressFill");
+    const progressBar  = document.getElementById("progressBar");
+
+    /* ---------- 렌더 ---------- */
+    function render() {
+      const isLast = state.step === state.total - 1;
+
+      // 진행률
+      const stepNum = state.step + 1;
+      const pct = Math.round((stepNum / state.total) * 100);
+      stepLabel.textContent = `Step ${stepNum}/${state.total}`;
+      stepPct.textContent   = `${pct}%`;
+      progressFill.style.width = pct + "%";
+      progressBar.setAttribute("aria-valuenow", pct);
+
+      // 콘텐츠
+      if (state.step < 10) {
+        renderObjective(PICKED_QUESTIONS[state.step]);
+      } else {
+        renderQ6();
+      }
+
+      // 버튼 상태
+      btnPrev.disabled     = state.step === 0;
+      btnNext.textContent  = isLast ? "결과 보기 →" : "다음 →";
+      updateNextEnabled();
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function renderObjective(q) {
+      const picked = state.answers[q.displayId];
+      slot.innerHTML = `
+        <article class="diag-card">
+          <div class="diag-scenario">
+            <span class="diag-q-num">${q.displayId}</span>
+            <p class="diag-scenario-text">${q.scenario}</p>
+          </div>
+          <h2 class="diag-question">${q.question}</h2>
+          <ul class="diag-options" role="radiogroup" aria-label="${q.question}">
+            ${q.options.map(opt => `
+              <li>
+                <label class="diag-option ${picked === opt.id ? "is-picked" : ""}" data-opt="${opt.id}">
+                  <input type="radio" name="${q.displayId}" value="${opt.id}"
+                    ${picked === opt.id ? "checked" : ""} />
+                  <span class="diag-option-mark" aria-hidden="true"></span>
+                  <span class="diag-option-label">${opt.label}</span>
+                </label>
+              </li>`).join("")}
+          </ul>
+        </article>`;
+
+      slot.querySelectorAll(".diag-option").forEach(label => {
+        label.addEventListener("click", () => {
+          const optId = label.dataset.opt;
+          state.answers[q.displayId] = optId;
+          slot.querySelectorAll(".diag-option").forEach(l => l.classList.remove("is-picked"));
+          label.classList.add("is-picked");
+          updateNextEnabled();
+        });
+      });
+    }
+
+    function renderQ6() {
+      const Q6 = DIAGNOSIS_Q6;
+      slot.innerHTML = `
+        <article class="diag-card">
+          <div class="diag-scenario">
+            <span class="diag-q-num">Q11</span>
+            <p class="diag-scenario-text">마지막 질문입니다. 자유롭게 적어주세요.</p>
+          </div>
+          <h2 class="diag-question">${Q6.question}</h2>
+          <p class="diag-hint">${Q6.hint}</p>
+          <textarea id="q6Input" class="diag-textarea"
+            placeholder="${Q6.placeholder}" rows="4" maxlength="200">${state.q6}</textarea>
+          <div class="diag-counter">
+            <span id="q6Counter">${state.q6.length}</span> / 200
+          </div>
+        </article>`;
+
+      const textarea = document.getElementById("q6Input");
+      const counter  = document.getElementById("q6Counter");
+      textarea.addEventListener("input", e => {
+        state.q6 = e.target.value;
+        counter.textContent = state.q6.length;
+      });
+    }
+
+    function updateNextEnabled() {
+      if (state.step < 10) {
+        const q = PICKED_QUESTIONS[state.step];
+        btnNext.disabled = !state.answers[q.displayId];
+      } else {
+        btnNext.disabled = false; // 주관식은 선택 사항
+      }
+    }
+
+    /* ---------- 네비게이션 ---------- */
+    btnPrev.addEventListener("click", () => {
+      if (state.step > 0) { state.step--; render(); }
+    });
+
+    btnNext.addEventListener("click", () => {
+      if (state.step < state.total - 1) { state.step++; render(); }
+      else finish();
+    });
+
+    /* ---------- 완료 처리 ---------- */
+    function finish() {
+      // 채점 (pickedQs 전달)
+      const result = SaengakScoring.score(state.answers, PICKED_QUESTIONS);
+
+      // 저장
+      SaengakStorage.saveDiagnosis({
+        ...result,
+        answers:       { ...state.answers },
+        pickedQIds:    PICKED_QUESTIONS.map(q => q.id),  // 재현 가능성용
+        q6:            state.q6.trim(),
+      });
+
+      renderComplete(result);
+    }
+
+    function renderComplete(result) {
+      stepLabel.textContent = "완료";
+      stepPct.textContent   = "100%";
+      progressFill.style.width = "100%";
+      progressBar.setAttribute("aria-valuenow", 100);
+      document.querySelector(".diag-action-bar").hidden = true;
+
+      const mentor = MENTORS[result.topMentor];
+
+      // ── 안정지향이 강하게 나온 경우 (40%+): 별도 완료 화면 ──
+      if (result.isStableDominant) {
+        renderCompleteStable(result, mentor);
+      } else {
+        renderCompleteCreative(result, mentor);
+      }
+    }
+
+    // 일반 창의 스타일 완료 화면
+    function renderCompleteCreative(result, mentor) {
+      const wrap = document.createElement("div");
+      wrap.className = "diag-complete-wrap";
+      wrap.innerHTML =
+        '<div class="diag-complete-icon" style="--mentor-accent: var(' + mentor.colorVar + ')">' +
+          getMentorIcon(mentor.id) +
+        '</div>' +
+        '<p class="diag-complete-badge" style="color: var(' + mentor.colorVar + ')">진단 완료</p>' +
+        '<h2 class="diag-complete-title">당신의 창작 사고는<br><em style="color: var(' + mentor.colorVar + ')">' + mentor.name + ' 타입</em></h2>' +
+        '<p class="diag-complete-style">' +
+          '<span class="diag-complete-style-chip" style="background: color-mix(in srgb, var(' + mentor.colorVar + ') 12%, white); color: var(' + mentor.colorVar + '); border: 1px solid color-mix(in srgb, var(' + mentor.colorVar + ') 30%, white);">' + mentor.styleName + '</span>' +
+        '</p>' +
+        '<p class="diag-complete-slogan">&ldquo;' + mentor.slogan + '&rdquo;</p>' +
+        '<a href="result.html" class="btn btn-primary diag-complete-cta">전체 결과 보기 →</a>' +
+        '<p class="diag-complete-sub">강점 분석 · 위인 싱크로율 · 훈련 시작까지</p>';
+      slot.innerHTML = "";
+      slot.appendChild(wrap);
+    }
+
+    // 안정지향 우세 완료 화면
+    function renderCompleteStable(result, mentor) {
+      const stablePct = Math.round(result.stableRatio * 100);
+      const wrap = document.createElement("div");
+      wrap.className = "diag-complete-wrap";
+      wrap.innerHTML =
+        // 잠금 아이콘 대신 성장 가능성 아이콘
+        '<div class="diag-complete-icon" style="--mentor-accent: var(--color-amber-500); background: var(--color-amber-100); border-color: var(--color-amber-300);">' +
+          '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+            '<circle cx="32" cy="32" r="32" fill="var(--color-amber-100)"/>' +
+            '<path d="M20 44 L32 20 L44 44" stroke="var(--color-amber-600)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+            '<path d="M25 36 L39 36" stroke="var(--color-amber-400)" stroke-width="2.5" stroke-linecap="round"/>' +
+          '</svg>' +
+        '</div>' +
+        '<p class="diag-complete-badge" style="color: var(--color-amber-600)">진단 완료 · 성장 가능성 발견</p>' +
+        '<h2 class="diag-complete-title">지금까지는<br><em style="color: var(--color-amber-600)">안정적인 방식</em>을 선호했군요</h2>' +
+        '<p class="diag-complete-slogan">응답의 ' + stablePct + '%가 검증된 방식을 선택했습니다.<br>' +
+          '이건 약점이 아닙니다. 창의적 사고 훈련이 시작되는 지점입니다.</p>' +
+        // 숨겨진 강점 위인도 함께 보여줌
+        '<p style="font-size:14px; color:var(--color-text-muted); margin-bottom:8px;">창의 스타일 중 가장 가까운 위인:</p>' +
+        '<p style="font-size:15px; font-weight:700; color:var(--color-ink); margin-bottom:28px;">' + mentor.name + ' — ' + mentor.styleName + '</p>' +
+        '<a href="train.html?mentor=' + mentor.id + '" class="btn btn-primary diag-complete-cta" style="background:var(--color-amber-500);">' +
+          mentor.name + ' 렌즈로 첫 훈련 시작 →' +
+        '</a>' +
+        '<a href="result.html" style="display:block; margin-top:12px; font-size:13px; color:var(--color-text-muted);">전체 결과 먼저 보기</a>' +
+        '<p class="diag-complete-sub" style="margin-top:8px;">안정지향에서 창의적 사고로 — 15분이면 충분합니다</p>';
+      slot.innerHTML = "";
+      slot.appendChild(wrap);
+    }
+
+    /* ---------- 초기 렌더 ---------- */
+    render();
+
+    /* ---------- 키보드 단축키 ---------- */
+    document.addEventListener("keydown", e => {
+      if (document.activeElement && document.activeElement.tagName === "TEXTAREA") return;
+      if (e.key === "Enter"      && !btnNext.disabled) btnNext.click();
+      if (e.key === "ArrowLeft"  && !btnPrev.disabled) btnPrev.click();
+      if (e.key === "ArrowRight" && !btnNext.disabled) btnNext.click();
+      if (state.step < 10 && /^[1-5]$/.test(e.key)) {
+        const idx = parseInt(e.key, 10) - 1;
+        const options = slot.querySelectorAll(".diag-option");
+        if (options[idx]) options[idx].click();
+      }
+    });
+  </script>
+</body>
+</html>

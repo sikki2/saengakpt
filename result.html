@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>생각PT — 진단 결과</title>
+  <meta name="description" content="당신의 창작 사고 진단 결과. 4가지 사고 스타일, 위인 싱크로율, 다음 훈련 추천." />
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+  <link rel="stylesheet" href="https://hangeul.pstatic.net/hangeul_static/css/gmarket-sans.css" />
+  <link rel="stylesheet" href="css/main.css" />
+  <style>
+    /* 버그 1 수정: aiDraft 없을 때 안내 문구 스타일 */
+    .diff-hint {
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--color-text-muted);
+      text-align: center;
+      padding: 10px 16px;
+      background: var(--color-bg-alt);
+      border-radius: var(--radius-md);
+    }
+
+    /* ── 스트릭 배지 (result hero 하단) ── */
+    .result-streak-bar   { display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+                           margin-top:14px; justify-content:center; }
+    .streak-chip         { display:inline-flex; align-items:center; gap:5px; padding:5px 12px;
+                           border-radius:999px; font-size:12px; font-weight:700;
+                           background:color-mix(in srgb, var(--mentor-accent) 10%, white);
+                           color:var(--mentor-accent);
+                           border:1px solid color-mix(in srgb, var(--mentor-accent) 25%, white); }
+    .streak-dot-row      { display:flex; gap:5px; align-items:center; }
+    .streak-dot          { width:10px; height:10px; border-radius:50%;
+                           background:var(--color-line); transition:background .2s; }
+    .streak-dot.done     { background:var(--mentor-accent); }
+    .streak-dot.today    { background:var(--mentor-accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--mentor-accent) 30%, white); }
+    .streak-label        { font-size:11px; color:var(--color-text-muted); font-weight:600; }
+
+    /* ── 다음 액션 고도화 ── */
+    .action-context      { font-size:12px; font-weight:700; letter-spacing:.06em;
+                           color:var(--color-text-muted); text-transform:uppercase;
+                           margin-bottom:10px; }
+    .action-count-chip   { display:inline-block; padding:2px 8px; border-radius:999px;
+                           background:var(--color-bg-alt); font-size:11px; font-weight:700;
+                           color:var(--color-text-muted); margin-left:6px; }
+
+    /* ── A-1: 훈련 직후 "다음 훈련 추천" 배너 ── */
+    .post-train-banner   {
+      display:flex; align-items:flex-start; gap:14px;
+      background: color-mix(in srgb, var(--mentor-accent) 6%, white);
+      border: 1.5px solid color-mix(in srgb, var(--mentor-accent) 22%, white);
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      animation: bannerSlideIn .35s cubic-bezier(.22,.68,0,1.2) both;
+    }
+    @keyframes bannerSlideIn {
+      from { opacity:0; transform:translateY(-10px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .post-train-icon-wrap {
+      flex: 0 0 48px; height: 48px;
+      border-radius: 50%; overflow: hidden; flex-shrink: 0;
+    }
+    .post-train-icon-wrap svg { width:100%; height:100%; }
+    .post-train-body     { flex: 1; min-width: 0; }
+    .post-train-eyebrow  {
+      font-size: 11px; font-weight: 700; letter-spacing: .07em;
+      color: var(--mentor-accent); text-transform: uppercase;
+      margin-bottom: 5px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .post-train-eyebrow::before {
+      content: "✓"; display: inline-flex; align-items: center; justify-content: center;
+      width: 16px; height: 16px; border-radius: 50%;
+      background: var(--mentor-accent); color: #fff; font-size: 9px; font-weight: 900;
+    }
+    .post-train-title    { font-size: 15px; font-weight: 700; color: var(--color-ink); margin-bottom: 5px; line-height: 1.45; }
+    .post-train-desc     { font-size: 13px; color: var(--color-text-muted); line-height: 1.6; margin-bottom: 12px; }
+    .post-train-next-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border-radius: 999px;
+      background: var(--mentor-accent); color: #fff;
+      font-size: 13px; font-weight: 700;
+      text-decoration: none; transition: opacity .15s, transform .15s;
+    }
+    .post-train-next-btn:hover { opacity: .88; transform: translateX(2px); }
+    .post-train-dismiss  {
+      flex: 0 0 auto; background: none; border: none; cursor: pointer;
+      color: var(--color-text-muted); font-size: 18px; line-height:1;
+      padding: 2px 0; margin-top: 2px; transition: color .15s;
+    }
+    .post-train-dismiss:hover { color: var(--color-ink); }
+
+    /* ── A-3: locked-card 내부 CTA ── */
+    .locked-cta-wrap {
+      margin-top: 20px;
+      padding-top: 18px;
+      border-top: 1px solid var(--color-line);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    /* ④ 다크 카드용 구분선 */
+    .locked-dark .locked-cta-wrap {
+      border-top-color: rgba(255, 255, 255, 0.12);
+    }
+
+    .locked-cta-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 26px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform .15s var(--ease-out), box-shadow .15s var(--ease-out), background .15s;
+    }
+    /* ③ 라이트 카드 — 앰버 솔리드 */
+    .locked-cta-btn.is-light {
+      background: var(--mentor-accent, var(--color-amber-500));
+      color: #fff;
+      box-shadow: 0 4px 14px color-mix(in srgb, var(--mentor-accent, var(--color-amber-500)) 38%, transparent);
+    }
+    .locked-cta-btn.is-light:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 22px color-mix(in srgb, var(--mentor-accent, var(--color-amber-500)) 46%, transparent);
+    }
+    /* ④ 다크 카드 — 화이트 아웃라인 → 호버 시 앰버 필 */
+    .locked-cta-btn.is-dark {
+      background: transparent;
+      color: #fff;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+    }
+    .locked-cta-btn.is-dark:hover {
+      background: var(--mentor-accent, var(--color-amber-500));
+      border-color: var(--mentor-accent, var(--color-amber-500));
+      transform: translateY(-2px);
+      box-shadow: 0 8px 22px color-mix(in srgb, var(--mentor-accent, var(--color-amber-500)) 40%, transparent);
+    }
+
+    .locked-cta-btn .cta-arrow {
+      transition: transform .15s var(--ease-out);
+      display: inline-block;
+    }
+    .locked-cta-btn:hover .cta-arrow { transform: translateX(3px); }
+
+    /* 부가 텍스트 */
+    .locked-cta-note {
+      font-size: 12px;
+      color: var(--color-text-muted);
+    }
+    .locked-dark .locked-cta-note {
+      color: rgba(255, 255, 255, 0.45);
+    }
+  </style>
+</head>
+<body class="page-result">
+
+  <!-- HEADER -->
+  <header class="site-header is-scrolled" id="siteHeader">
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="생각PT 홈">
+        <span class="brand-mark">●</span>
+        <span class="brand-name">생각PT</span>
+      </a>
+      <nav class="header-nav">
+        <a href="archive.html" class="nav-link">내 아카이브</a>
+        <a href="diagnose.html" class="btn btn-ghost btn-sm">다시 진단</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- 진단 데이터 없을 때 -->
+    <section id="emptyState" class="section" hidden>
+      <div class="container" style="max-width:560px; text-align:center;">
+        <h1 class="section-title">진단 결과가 없습니다</h1>
+        <p class="section-sub">먼저 5분 진단을 완료해주세요.</p>
+        <a href="diagnose.html" class="btn btn-primary btn-lg">진단 시작 →</a>
+      </div>
+    </section>
+
+    <!-- 결과 컨테이너 -->
+    <div id="resultRoot" class="result-root" hidden>
+
+      <!-- ① RESULT HEADER -->
+      <section class="result-hero" id="resultHero" aria-labelledby="heroName">
+        <div class="container result-hero-inner">
+          <p class="result-eyebrow">진단 결과</p>
+          <div class="mentor-avatar" id="mentorAvatar" aria-hidden="true"></div>
+          <h1 id="heroName" class="result-hero-title">
+            당신은 <span class="hero-mentor" id="heroMentor">―</span>형 창작자에 <span class="hero-near">가깝습니다</span>
+          </h1>
+          <p class="result-hero-slogan" id="heroSlogan">―</p>
+          <p class="result-hero-meta" id="heroDate"></p>
+          <p class="result-hero-disclaimer">
+            ※ 마인드 인바디는 고정 성향이 아닌, <strong>창작 사고 상황에서의 사고 반응 지표</strong>입니다. 훈련으로 변할 수 있습니다.
+          </p>
+          <!-- 스트릭 바 (JS로 채움) -->
+          <div class="result-streak-bar" id="resultStreakBar" hidden></div>
+        </div>
+      </section>
+
+      <!-- ② 마인드 인바디 -->
+      <section class="result-section result-mindbody" aria-labelledby="mbTitle">
+        <div class="container">
+          <header class="result-sec-head">
+            <span class="sec-num">02</span>
+            <h2 id="mbTitle" class="result-sec-title">마인드 인바디</h2>
+            <p class="result-sec-sub">4가지 창작 사고 스타일의 반응 강도입니다.</p>
+          </header>
+
+          <div class="mindbody-grid">
+            <!-- 다이아몬드 차트 -->
+            <div class="mindbody-chart-wrap" id="diamondChart"></div>
+
+            <!-- 막대 차트 -->
+            <ul class="mindbody-bars" id="mindbodyBars"></ul>
+          </div>
+
+          <!-- 약점 알림 -->
+          <div class="weak-alert" id="weakAlert" hidden>
+            <span class="weak-icon" aria-hidden="true">!</span>
+            <div>
+              <strong id="weakTitle">―</strong>
+              <p id="weakDesc">―</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ③ 생각 깊이 -->
+      <section class="result-section result-depth" aria-labelledby="depthTitle">
+        <div class="container">
+          <header class="result-sec-head">
+            <span class="sec-num">03</span>
+            <h2 id="depthTitle" class="result-sec-title">생각 깊이</h2>
+            <p class="result-sec-sub">훈련 시 AI가 사고의 깊이를 4지표로 분석합니다.</p>
+          </header>
+
+          <div class="locked-card" id="depthLocked">
+            <span class="lock-icon" aria-hidden="true">🔒</span>
+            <h3 class="locked-title">훈련 1회 완료 시 측정됩니다</h3>
+            <p class="locked-desc">위인 렌즈로 5단 질문에 답하면, 신선도·구체도·연결도·실행도 4지표로 사고의 깊이가 분석됩니다.</p>
+            <ul class="locked-preview">
+              <li><span class="preview-dot"></span>신선도 <span class="preview-val">— / 5</span></li>
+              <li><span class="preview-dot"></span>구체도 <span class="preview-val">— / 5</span></li>
+              <li><span class="preview-dot"></span>연결도 <span class="preview-val">— / 5</span></li>
+              <li><span class="preview-dot"></span>실행도 <span class="preview-val">— / 5</span></li>
+            </ul>
+            <!-- A-3: 훈련 0회 CTA -->
+            <div class="locked-cta-wrap">
+              <a href="train.html" class="locked-cta-btn is-light" id="depthLockedCta">
+                지금 바로 훈련 시작하기 <span class="cta-arrow">→</span>
+              </a>
+              <p class="locked-cta-note">15분 · 비로그인 · 위인 렌즈 8종</p>
+            </div>
+          </div>
+
+          <!-- 훈련 후 표시되는 영역 -->
+          <div class="depth-active" id="depthActive" hidden></div>
+        </div>
+      </section>
+
+      <!-- ④ AI vs 내 답변 (핵심 차별점) -->
+      <section class="result-section result-diff" aria-labelledby="diffTitle">
+        <div class="container">
+          <header class="result-sec-head">
+            <span class="sec-num">04</span>
+            <span class="sec-badge">결정적 차별점</span>
+            <h2 id="diffTitle" class="result-sec-title">AI vs 내 답변</h2>
+            <p class="result-sec-sub">AI의 일반론과 당신의 구체화된 답변을 나란히 비교합니다.</p>
+          </header>
+
+          <div class="locked-card locked-dark" id="diffLocked">
+            <span class="lock-icon" aria-hidden="true">🔒</span>
+            <h3 class="locked-title">훈련 1회 완료 시 비교됩니다</h3>
+            <p class="locked-desc">AI 초안을 입력하고 위인 렌즈로 답을 다시 만들면, 두 답의 차이를 시각화해 보여드립니다.</p>
+            <div class="diff-preview">
+              <div class="diff-preview-card">
+                <span class="diff-preview-label">ChatGPT 초안</span>
+                <p>"브랜드 인지도 향상을 위해 다각도로 모색하여…"</p>
+              </div>
+              <div class="diff-preview-card diff-preview-mine">
+                <span class="diff-preview-label">내가 만든 답</span>
+                <p>(훈련 후 표시)</p>
+              </div>
+            </div>
+            <!-- A-3: 훈련 0회 CTA -->
+            <div class="locked-cta-wrap">
+              <a href="train.html" class="locked-cta-btn is-dark" id="diffLockedCta">
+                훈련하고 내 답변 만들기 <span class="cta-arrow">→</span>
+              </a>
+              <p class="locked-cta-note">AI 초안 붙여넣기 → 위인 렌즈로 재구성 → 차이 시각화</p>
+            </div>
+          </div>
+
+          <div class="diff-active" id="diffActive" hidden></div>
+        </div>
+      </section>
+
+      <!-- ⑤ 위인 싱크로율 -->
+      <section class="result-section result-sync" aria-labelledby="syncTitle">
+        <div class="container">
+          <header class="result-sec-head">
+            <span class="sec-num">05</span>
+            <h2 id="syncTitle" class="result-sec-title">위인 싱크로율</h2>
+            <p class="result-sec-sub">당신의 사고 패턴과 가장 닮은 위인 순위입니다.</p>
+          </header>
+
+          <ol class="sync-list" id="syncList"></ol>
+        </div>
+      </section>
+
+      <!-- ⑥ 다음 액션 -->
+      <section class="result-section result-action" aria-labelledby="actionTitle">
+        <div class="container">
+          <header class="result-sec-head">
+            <span class="sec-num">06</span>
+            <h2 id="actionTitle" class="result-sec-title">다음 액션</h2>
+            <p class="result-sec-sub">진단은 시작일 뿐입니다. 훈련에서 진짜 변화가 시작됩니다.</p>
+          </header>
+
+          <!-- A-1: 훈련 직후 맥락 추천 배너 (JS로 채움) -->
+          <div id="postTrainBanner" hidden></div>
+
+          <!-- 메인 CTA: 매칭된 위인으로 훈련 -->
+          <a id="primaryTrainCta" href="train.html" class="action-primary">
+            <div class="action-primary-text">
+              <span class="action-primary-eyebrow">강점 강화</span>
+              <strong id="primaryMentorName">―</strong>
+              <p id="primaryMentorDesc">―</p>
+            </div>
+            <span class="action-primary-arrow">→</span>
+          </a>
+
+          <!-- 약점 보완 추천 -->
+          <a id="weakTrainCta" href="train.html" class="action-secondary">
+            <div>
+              <span class="action-secondary-eyebrow">약점 보완</span>
+              <strong id="weakMentorName">―</strong>
+              <p id="weakMentorDesc">―</p>
+            </div>
+            <span class="action-secondary-arrow">→</span>
+          </a>
+
+          <!-- 기타 -->
+          <div class="action-misc">
+            <span class="action-misc-saved">✓ 결과는 브라우저에 저장되었습니다</span>
+            <a href="archive.html" class="action-misc-link">내 아카이브 보기 →</a>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-mark">●</span>
+        <span class="brand-name">생각PT</span>
+        <p class="footer-tag">AI 너머의 사고를 훈련하는 도구</p>
+      </div>
+      <p class="footer-copy">© 2026 생각PT. 모든 결과는 브라우저에만 저장됩니다.</p>
+    </div>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/icons.js"></script>
+  <script>
+    /* =========================================================
+       result.html — 결과 화면 렌더링 컨트롤러
+       ========================================================= */
+
+    const diag = SaengakStorage.getDiagnosis();
+    const sessions = SaengakStorage.getSessions();
+
+    // 데이터 없으면 빈 상태
+    if (!diag) {
+      document.getElementById("emptyState").hidden = false;
+    } else {
+      document.getElementById("resultRoot").hidden = false;
+      renderAll(diag, sessions);
+    }
+
+    function renderAll(diag, sessions) {
+      const mentor = MENTORS[diag.topMentor];
+      const accent = "var(" + mentor.colorVar + ")";
+
+      // 루트에 액센트 변수 주입
+      document.documentElement.style.setProperty("--mentor-accent", accent);
+
+      renderHero(diag, mentor);
+      renderMindBody(diag);
+      renderWeakAlert(diag);
+      renderSync(diag);
+      renderStreak(sessions);
+      renderActions(diag, mentor, sessions);
+      renderPostTrainBanner(diag, sessions);  // A-1
+      updateLockedCtas(mentor, sessions);     // A-3
+      renderStableBanner(diag);              // 안정지향 우세 배너
+
+      // 훈련 세션이 있으면 깊이/AI비교 활성화
+      if (sessions && sessions.length > 0) {
+        renderDepth(sessions);
+        renderDiffCompare(sessions);
+      }
+    }
+
+    /* ---------- ① HERO ---------- */
+    function renderHero(diag, mentor) {
+      document.getElementById("heroMentor").textContent = mentor.name;
+      document.getElementById("heroSlogan").textContent = `"${mentor.slogan}"`;
+
+      const date = new Date(diag.date);
+      const fmt = `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      document.getElementById("heroDate").textContent = `진단 일시 · ${fmt}`;
+
+      // 위인별 추상 SVG 아바타
+      document.getElementById("mentorAvatar").innerHTML = renderMentorAvatar(mentor.id);
+    }
+
+    function renderMentorAvatar(id) {
+      // icons.js의 getMentorIcon 사용 (캐릭터 SVG)
+      return getMentorIcon(id);
+    }
+
+    /* ---------- ② 마인드 인바디 다이아몬드 차트 ---------- */
+    function renderMindBody(diag) {
+      const scores = diag.scores;
+      const maxScore = 5; // Q1~Q5 한 문항당 최대 1점 → 합산 최대 5점
+
+      // 다이아몬드 차트 (SVG)
+      const cx = 150, cy = 150, r = 105;
+      // 4축 위치: 위(connect) / 오른(observe) / 아래(simplify) / 왼(reverse)
+      const axisPos = {
+        connect:  [cx, cy - r],
+        observe:  [cx + r, cy],
+        simplify: [cx, cy + r],
+        reverse:  [cx - r, cy],
+      };
+      const axisLabel = {
+        connect:  { text: "연결력",   anchor: "middle", dy: -10 },
+        observe:  { text: "관찰력",   anchor: "start",  dy: 4,   dx: 10 },
+        simplify: { text: "단순화력", anchor: "middle", dy: 22 },
+        reverse:  { text: "역발상력", anchor: "end",    dy: 4,   dx: -10 },
+      };
+
+      // grid (1~5단계 다이아몬드)
+      const gridLevels = [1, 2, 3, 4, 5];
+      const grids = gridLevels.map(level => {
+        const pts = ["connect", "observe", "simplify", "reverse"].map(k => {
+          const [px, py] = axisPos[k];
+          const ratio = level / maxScore;
+          return `${cx + (px - cx) * ratio},${cy + (py - cy) * ratio}`;
+        }).join(" ");
+        const isMax = level === maxScore;
+        return `<polygon points="${pts}" fill="none" stroke="${isMax ? '#D1D5DB' : '#E5E7EB'}" stroke-width="${isMax ? 1.5 : 1}" />`;
+      }).join("");
+
+      // 축 라인
+      const axes = ["connect", "observe", "simplify", "reverse"].map(k => {
+        const [px, py] = axisPos[k];
+        return `<line x1="${cx}" y1="${cy}" x2="${px}" y2="${py}" stroke="#E5E7EB" stroke-width="1" />`;
+      }).join("");
+
+      // 사용자 점수 폴리곤
+      const userPts = ["connect", "observe", "simplify", "reverse"].map(k => {
+        const [px, py] = axisPos[k];
+        const ratio = (scores[k] || 0) / maxScore;
+        // 점수 0일 때도 약간의 시각적 표시를 위해 최소값
+        const r2 = ratio === 0 ? 0.02 : ratio;
+        return `${cx + (px - cx) * r2},${cy + (py - cy) * r2}`;
+      }).join(" ");
+
+      // 꼭지점 점
+      const userDots = ["connect", "observe", "simplify", "reverse"].map(k => {
+        const [px, py] = axisPos[k];
+        const ratio = (scores[k] || 0) / maxScore;
+        const x = cx + (px - cx) * ratio;
+        const y = cy + (py - cy) * ratio;
+        return `<circle cx="${x}" cy="${y}" r="5" fill="var(--mentor-accent)" stroke="#fff" stroke-width="2"/>`;
+      }).join("");
+
+      // 라벨
+      const labels = Object.entries(axisLabel).map(([k, l]) => {
+        const [px, py] = axisPos[k];
+        const lx = px + (l.dx || 0);
+        const ly = py + (l.dy || 0);
+        return `<text x="${lx}" y="${ly}" text-anchor="${l.anchor}" class="diamond-label">${l.text}</text>`;
+      }).join("");
+
+      // 중앙 점수 표시
+      const total = Object.values(scores).reduce((a, b) => a + b, 0);
+
+      const svg = `
+        <svg viewBox="0 0 300 300" class="diamond-svg" role="img" aria-label="마인드 인바디 다이아몬드 차트">
+          <g class="diamond-grid">${grids}${axes}</g>
+          <polygon points="${userPts}" fill="var(--mentor-accent)" fill-opacity="0.22" stroke="var(--mentor-accent)" stroke-width="2.5" stroke-linejoin="round"/>
+          ${userDots}
+          ${labels}
+        </svg>
+        <p class="mindbody-caption">총 응답 점수 <strong>${total}</strong>/5</p>
+      `;
+      document.getElementById("diamondChart").innerHTML = svg;
+
+      // 막대 차트
+      const barsHtml = STYLE_ORDER.map(key => {
+        const score = scores[key] || 0;
+        const pct = (score / maxScore) * 100;
+        const isWeak = score === Math.min(...Object.values(scores));
+        const isStrong = score === Math.max(...Object.values(scores));
+        let tag = "";
+        if (isStrong && score > 0) tag = `<span class="bar-tag bar-tag-strong">강점</span>`;
+        else if (isWeak && score !== Math.max(...Object.values(scores))) tag = `<span class="bar-tag bar-tag-weak">약점</span>`;
+
+        return `
+          <li class="mb-bar-row">
+            <div class="mb-bar-head">
+              <span class="mb-bar-label">${STYLE_LABELS[key]} ${tag}</span>
+              <span class="mb-bar-score">${score} / ${maxScore}</span>
+            </div>
+            <div class="mb-bar-track">
+              <div class="mb-bar-fill" style="width:${pct}%; background: var(--${key === diag.topStyle ? 'color-amber-500' : 'color-line'});"></div>
+            </div>
+          </li>`;
+      }).join("");
+      document.getElementById("mindbodyBars").innerHTML = barsHtml;
+    }
+
+    /* ---------- 약점 알림 ---------- */
+    function renderWeakAlert(diag) {
+      const scores = diag.scores;
+      const minScore = Math.min(...Object.values(scores));
+      const maxScore = Math.max(...Object.values(scores));
+
+      // 다 같으면 안 띄움
+      if (minScore === maxScore) return;
+
+      const weakStyle = STYLE_ORDER.find(s => scores[s] === minScore);
+      // 버그 2 수정: 교차 매핑으로 8명 전원 노출 가능
+      const weakPair1 = STYLE_TO_MENTORS[weakStyle];
+      const weakMentor = MENTORS[weakPair1[Math.floor(Date.now() / 86400000) % weakPair1.length]];
+
+      document.getElementById("weakAlert").hidden = false;
+      document.getElementById("weakTitle").textContent =
+        `${STYLE_LABELS[weakStyle]}이(가) 가장 약한 지표입니다 (${minScore}/5)`;
+      document.getElementById("weakDesc").textContent =
+        `약점 보완은 ${weakMentor.name} 렌즈 훈련에서 시작할 수 있습니다.`;
+    }
+
+    /* ---------- ③ 생각 깊이 (훈련 후 활성) ---------- */
+    function renderDepth(sessions) {
+      // 평균 4지표 계산
+      const totals = { freshness: 0, concreteness: 0, connection: 0, execution: 0 };
+      let count = 0;
+      sessions.forEach(s => {
+        if (s.depthScores) {
+          Object.keys(totals).forEach(k => { totals[k] += s.depthScores[k] || 0; });
+          count++;
+        }
+      });
+      if (count === 0) return;
+
+      const avg = {};
+      Object.keys(totals).forEach(k => { avg[k] = (totals[k] / count).toFixed(1); });
+      const overall = (Object.values(avg).reduce((a,b)=>a+Number(b),0) / 4).toFixed(1);
+
+      document.getElementById("depthLocked").hidden = true;
+      const active = document.getElementById("depthActive");
+      active.hidden = false;
+      active.innerHTML = `
+        <div class="depth-overall">
+          <span class="depth-overall-label">평균</span>
+          <strong class="depth-overall-score">${overall}</strong>
+          <span class="depth-overall-max">/ 5</span>
+        </div>
+        <ul class="depth-bars">
+          ${DEPTH_AXES.map(ax => {
+            const v = Number(avg[ax.key]);
+            return `
+              <li class="mb-bar-row">
+                <div class="mb-bar-head">
+                  <span class="mb-bar-label">${ax.label}<small>· ${ax.description}</small></span>
+                  <span class="mb-bar-score">${v} / 5</span>
+                </div>
+                <div class="mb-bar-track">
+                  <div class="mb-bar-fill" style="width:${(v/5)*100}%; background: var(--color-amber-500);"></div>
+                </div>
+              </li>`;
+          }).join("")}
+        </ul>
+        <p class="depth-meta">최근 ${count}회 훈련 평균</p>
+      `;
+    }
+
+    /* ---------- ④ AI vs 내 답변 (훈련 후 활성) ---------- */
+    function renderDiffCompare(sessions) {
+      // 버그 1 수정: aiDraft 없어도 userAnswer만 있으면 활성화
+      const latest = sessions.find(s => s.userAnswer);
+      if (!latest) return;
+
+      document.getElementById("diffLocked").hidden = true;
+      const active = document.getElementById("diffActive");
+      active.hidden = false;
+
+      if (latest.aiDraft) {
+        // AI 초안 입력한 경우 — 2단 비교 레이아웃
+        active.innerHTML = `
+          <div class="diff-grid">
+            <article class="diff-card-ai">
+              <span class="diff-card-label">AI 초안</span>
+              <p>${escapeHtml(latest.aiDraft)}</p>
+            </article>
+            <div class="diff-grid-vs">VS</div>
+            <article class="diff-card-mine">
+              <span class="diff-card-label">내가 만든 답</span>
+              <p>${escapeHtml(latest.userAnswer)}</p>
+            </article>
+          </div>
+          ${latest.diffSummary ? `<p class="diff-summary">${escapeHtml(latest.diffSummary)}</p>` : ""}
+        `;
+      } else {
+        // AI 초안 없이 훈련한 경우 — 내 답변만 표시
+        active.innerHTML = `
+          <div class="diff-grid diff-grid--single">
+            <article class="diff-card-mine">
+              <span class="diff-card-label">내가 만든 답</span>
+              <p>${escapeHtml(latest.userAnswer)}</p>
+            </article>
+          </div>
+          <p class="diff-hint">💡 훈련 시 AI 초안을 입력하면 사고 차이를 비교할 수 있습니다.</p>
+        `;
+      }
+    }
+
+    /* ---------- ⑤ 위인 싱크로율 ---------- */
+    function renderSync(diag) {
+      const scores = diag.scores; // { connect, observe, simplify, reverse }
+
+      // 교차 매핑: 스타일별 2명에게 가중치 배분
+      const WEIGHTS = [1.0, 0.85];
+      const mentorScores = [];
+
+      Object.keys(STYLE_TO_MENTORS).forEach(style => {
+        const s = scores[style] || 0;
+        STYLE_TO_MENTORS[style].forEach((mentorId, i) => {
+          mentorScores.push({ mentorId, score: s * WEIGHTS[i], style });
+        });
+      });
+
+      // 점수 내림차순 → TOP 3
+      mentorScores.sort((a, b) => b.score - a.score);
+      const top3 = mentorScores.slice(0, 3);
+
+      // pct: 전체 8명 점수 합 대비 %
+      const totalScore = mentorScores.reduce((sum, m) => sum + m.score, 0);
+
+      document.getElementById("syncList").innerHTML = top3.map((item, idx) => {
+        const mentor = MENTORS[item.mentorId];
+        const pct    = totalScore > 0 ? Math.round((item.score / totalScore) * 100) : 25;
+        const isTop  = idx === 0;
+        const accentVar = `var(${mentor.colorVar})`;
+
+        return `
+          <li class="sync-card ${isTop ? "sync-card-top" : ""}" style="${isTop ? `--accent:${accentVar}` : ""}">
+            <div class="sync-rank">
+              <div style="width:42px;height:42px;border-radius:50%;overflow:hidden;margin:0 auto 5px">${getMentorIcon(mentor.id)}</div>
+              <span>${idx + 1}위</span>
+            </div>
+            <div class="sync-body">
+              <div class="sync-name-row">
+                <strong class="sync-name">${mentor.name}</strong>
+                <span class="sync-style">· ${mentor.styleName}</span>
+              </div>
+              <div class="sync-bar">
+                <div class="sync-bar-fill" style="width:${pct}%${!isTop ? ";background:var(--color-neutral)" : ""}"></div>
+              </div>
+            </div>
+            <div class="sync-pct">${pct}<small>%</small></div>
+          </li>`;
+      }).join("");
+    }
+
+    /* ---------- 스트릭 바 ---------- */
+    function renderStreak(sessions) {
+      const bar = document.getElementById("resultStreakBar");
+      if (!sessions || sessions.length === 0) return;
+
+      // 최근 7일 훈련 여부
+      const today = new Date(); today.setHours(0,0,0,0);
+      const days  = new Set(sessions.map(s => {
+        const d = new Date(s.date); d.setHours(0,0,0,0); return d.getTime();
+      }));
+
+      // 연속 스트릭
+      let streak = 0, cur = today.getTime();
+      while (days.has(cur)) { streak++; cur -= 86400000; }
+
+      // 7일 점 (오늘 기준 역순)
+      const dots = Array.from({length: 7}, (_, i) => {
+        const t = today.getTime() - i * 86400000;
+        const done = days.has(t);
+        const cls  = done ? (i === 0 ? "streak-dot today" : "streak-dot done") : "streak-dot";
+        return "<span class=\"" + cls + "\" title=\"" + new Date(t).toLocaleDateString("ko-KR") + "\"></span>";
+      }).reverse().join("");
+
+      bar.hidden = false;
+      bar.innerHTML =
+        (streak >= 2 ? "<span class=\"streak-chip\">🔥 " + streak + "일 연속</span>" : "") +
+        "<div class=\"streak-dot-row\">" + dots + "</div>" +
+        "<span class=\"streak-label\">최근 7일</span>" +
+        "<span class=\"streak-label\">&nbsp;·&nbsp;총 " + sessions.length + "회 훈련</span>";
+    }
+
+    /* ---------- ⑥ 다음 액션 (세션 수 기반 고도화) ---------- */
+    function renderActions(diag, mentor, sessions) {
+      const sessionCount = sessions ? sessions.length : 0;
+
+      // 메인 CTA — 훈련 횟수에 따라 카피 변화
+      const primaryEyebrow = sessionCount === 0 ? "첫 훈련 시작" : "강점 강화";
+      const primaryName    = sessionCount === 0
+        ? mentor.name + " 렌즈로 첫 훈련 시작하기"
+        : mentor.name + " 렌즈로 훈련하기";
+      const primaryDesc    = sessionCount === 0
+        ? "진단만으로는 부족합니다. 15분 훈련에서 " + mentor.styleName + "이(가) 실제로 작동하는지 확인하세요."
+        : "당신의 강점인 " + mentor.styleName + "을(를) 더 날카롭게 다듬습니다." +
+          (sessionCount > 0 ? " (지금까지 " + sessionCount + "회 훈련)" : "");
+
+      // eyebrow 업데이트 (HTML 구조에 .action-primary-eyebrow 있으면 교체)
+      const primaryCta = document.getElementById("primaryTrainCta");
+      const eyebrowEl  = primaryCta.querySelector(".action-primary-eyebrow");
+      if (eyebrowEl) eyebrowEl.textContent = primaryEyebrow;
+
+      document.getElementById("primaryMentorName").textContent = primaryName;
+      document.getElementById("primaryMentorDesc").textContent = primaryDesc;
+      primaryCta.href = "train.html?mentor=" + mentor.id;
+
+      // 약점 보완 CTA
+      const scores   = diag.scores;
+      const minScore = Math.min(...Object.values(scores));
+      const maxScore = Math.max(...Object.values(scores));
+      const weakCard = document.getElementById("weakTrainCta");
+
+      if (minScore === maxScore) {
+        weakCard.style.display = "none";
+      } else {
+        const weakStyle    = STYLE_ORDER.find(s => scores[s] === minScore);
+        const weakPair     = STYLE_TO_MENTORS[weakStyle];
+        const weakMentorId = weakPair[Math.floor(Date.now() / 86400000) % weakPair.length];
+        const weakMentor   = MENTORS[weakMentorId];
+        document.getElementById("weakMentorName").textContent = weakMentor.name + " 렌즈로 약점 보완하기";
+        document.getElementById("weakMentorDesc").textContent =
+          "가장 낮은 " + weakMentor.styleName + "을(를) 다른 시각으로 채워봅니다." +
+          (sessionCount >= 3 ? " (3회 이상 훈련 — 비교 데이터가 쌓이고 있습니다)" : "");
+        weakCard.href = "train.html?mentor=" + weakMentor.id;
+      }
+    }
+
+    /* ---------- 안정지향 우세 배너 ----------
+       isStableDominant(40%+) 시 result 상단에 노출
+       "안정지향이 높다 = 창의적 사고 훈련이 필요하다" 메시지 + 훈련 CTA
+    ------------------------------------------------------------ */
+    function renderStableBanner(diag) {
+      if (!diag.isStableDominant) return;
+
+      const mentor    = MENTORS[diag.topMentor];
+      const stablePct = Math.round((diag.stableRatio || 0) * 100);
+
+      // 히어로 섹션 바로 아래에 삽입
+      const heroSection = document.querySelector(".result-hero");
+      if (!heroSection) return;
+
+      const banner = document.createElement("div");
+      banner.style.cssText = [
+        "background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)",
+        "border: 1.5px solid #fde68a",
+        "border-radius: 16px",
+        "padding: 20px 22px",
+        "margin: 0 auto 8px",
+        "max-width: var(--container-max, 1080px)",
+        "display: flex",
+        "align-items: flex-start",
+        "gap: 14px",
+      ].join(";");
+
+      banner.innerHTML = `
+        <div style="font-size:28px;line-height:1;flex-shrink:0;margin-top:2px">💡</div>
+        <div style="flex:1;min-width:0">
+          <p style="font-size:12px;font-weight:700;letter-spacing:.07em;color:#b45309;
+                    text-transform:uppercase;margin-bottom:5px">성장 포인트 발견</p>
+          <p style="font-size:15px;font-weight:700;color:#1f2937;margin-bottom:6px;line-height:1.4">
+            응답의 ${escapeHtml(String(stablePct))}%가 안정적 방식을 선택했습니다
+          </p>
+          <p style="font-size:13px;color:#6b7280;line-height:1.6;margin-bottom:14px">
+            이건 문제가 아닙니다. 창의적 사고는 훈련으로 키울 수 있습니다.
+            <strong style="color:#92400e">${escapeHtml(mentor.name)}</strong>
+            렌즈로 15분만 시도해보세요.
+          </p>
+          <a href="train.html?mentor=${escapeHtml(mentor.id)}"
+            style="display:inline-flex;align-items:center;gap:6px;
+                   padding:9px 18px;border-radius:999px;
+                   background:#f59e0b;color:#fff;
+                   font-size:13px;font-weight:700;text-decoration:none;
+                   transition:opacity .15s"
+            onmouseover="this.style.opacity='.85'"
+            onmouseout="this.style.opacity='1'">
+            ${escapeHtml(mentor.name)} 렌즈로 첫 훈련 →
+          </a>
+        </div>
+        <button onclick="this.parentElement.style.display='none'"
+          style="flex-shrink:0;background:none;border:none;cursor:pointer;
+                 color:#9ca3af;font-size:18px;line-height:1;padding:2px"
+          aria-label="닫기">×</button>`;
+
+      heroSection.insertAdjacentElement("afterend", banner);
+    }
+
+    /* ---------- A-3: locked-card CTA 동적 업데이트 ----------
+       - 훈련 0회: href를 진단 매칭 위인으로 설정
+       - 훈련 1회+: locked-card 자체가 hidden 처리되므로 CTA도 자동 숨김
+    ------------------------------------------------------------ */
+    function updateLockedCtas(mentor, sessions) {
+      const sessionCount = sessions ? sessions.length : 0;
+      // 이미 훈련이 있으면 locked-card가 hidden → CTA도 보이지 않음
+      // 그래도 href는 항상 올바르게 설정
+      const trainUrl = "train.html?mentor=" + mentor.id;
+
+      const depthCta = document.getElementById("depthLockedCta");
+      const diffCta  = document.getElementById("diffLockedCta");
+
+      if (depthCta) depthCta.href = trainUrl;
+      if (diffCta)  diffCta.href  = trainUrl;
+
+      // 훈련 횟수가 쌓이기 시작하면 카피 미세 변경
+      // (sessionCount >= 1 이면 이미 locked-card hidden이지만 방어 코드)
+      if (sessionCount === 0 && depthCta) {
+        // 위인 이름 삽입으로 카피 개인화
+        const span = depthCta.querySelector(".cta-arrow");
+        if (span) {
+          depthCta.innerHTML =
+            escapeHtml(mentor.name) + " 렌즈로 훈련 시작하기 " +
+            '<span class="cta-arrow">→</span>';
+        }
+      }
+    }
+
+    /* ---------- A-1: 훈련 직후 "다음 훈련 추천" 배너 ----------
+       URL 파라미터: ?from=train&mentor=davinci&level=beginner
+       - 방금 훈련한 위인과 횟수를 감지
+       - 다음으로 시도할 위인(약점 or 다른 스타일)을 맥락 기반으로 추천
+       - 배너 우측 × 버튼으로 닫기 가능
+    ----------------------------------------------------------------- */
+    function renderPostTrainBanner(diag, sessions) {
+      const params   = new URLSearchParams(location.search);
+      const fromTrain = params.get("from") === "train";
+      if (!fromTrain) return;
+
+      const bannerEl = document.getElementById("postTrainBanner");
+      if (!bannerEl) return;
+
+      const trainedMentorId = params.get("mentor");
+      const trainedMentor   = trainedMentorId && MENTORS[trainedMentorId] ? MENTORS[trainedMentorId] : null;
+      if (!trainedMentor) return;
+
+      const sessionCount = sessions ? sessions.length : 0;
+
+      // 방금 이 위인으로 몇 번 훈련했나 (오늘 포함 누적)
+      const sameCount = sessions
+        ? sessions.filter(s => s.mentorId === trainedMentorId).length
+        : 0;
+
+      // ── 다음 추천 위인 결정 로직 ──
+      // 1) 같은 위인 3회 이상 → 약점 스타일 위인 권장
+      // 2) 기본: 약점 스타일 위인이 trainedMentor와 다르면 약점으로
+      // 3) 그 외: STYLE_ORDER에서 현재 스타일 다음 위인
+      const scores   = diag.scores;
+      const minScore = Math.min(...Object.values(scores));
+      const weakStyle = STYLE_ORDER.find(s => scores[s] === minScore);
+      const weakPair  = STYLE_TO_MENTORS[weakStyle] || [];
+      // 약점 위인: trainedMentor와 다른 걸 우선
+      const weakNextId = weakPair.find(id => id !== trainedMentorId) || weakPair[0];
+      const weakNext   = weakNextId ? MENTORS[weakNextId] : null;
+
+      // 강점 위인: 훈련한 위인과 같은 스타일군에서 파생 위인
+      const sameStylePair  = STYLE_TO_MENTORS[trainedMentor.style] || [];
+      const altSameStyleId = sameStylePair.find(id => id !== trainedMentorId);
+      const altSameMentor  = altSameStyleId ? MENTORS[altSameStyleId] : null;
+
+      // 최종 추천 결정
+      let nextMentor, nextReason, nextTag;
+
+      if (sameCount >= 3 && weakNext && weakNext.id !== trainedMentorId) {
+        // 같은 위인 3회 이상 → 강제 약점 전환
+        nextMentor = weakNext;
+        nextTag    = "균형 성장 추천";
+        nextReason = `${trainedMentor.name} 렌즈로 ${sameCount}회 훈련했습니다. 이제 가장 약한 ${STYLE_LABELS[weakStyle]}을(를) 키울 차례입니다.`;
+      } else if (weakNext && weakNext.id !== trainedMentorId) {
+        // 약점이 현재 위인과 다름 → 약점 보완 제안
+        nextMentor = weakNext;
+        nextTag    = "약점 보완 추천";
+        nextReason = `${trainedMentor.name} 렌즈 훈련 완료! 약점인 ${STYLE_LABELS[weakStyle]}은 ${weakNext.name}이(가) 채워줄 수 있습니다.`;
+      } else if (altSameMentor) {
+        // 같은 스타일군 파생 위인 추천
+        nextMentor = altSameMentor;
+        nextTag    = "연계 훈련 추천";
+        nextReason = `${trainedMentor.name}의 ${trainedMentor.styleName}과 연결되는 ${altSameMentor.name} 렌즈로 시각을 확장해보세요.`;
+      } else {
+        // fallback: 두 번째로 낮은 스타일
+        const sortedStyles = STYLE_ORDER.filter(s => diag.scores[s] !== undefined)
+          .sort((a, b) => diag.scores[a] - diag.scores[b]);
+        const fallbackStyle = sortedStyles.find(s => {
+          const pair = STYLE_TO_MENTORS[s] || [];
+          return pair.some(id => id !== trainedMentorId);
+        });
+        const fallbackPair  = fallbackStyle ? (STYLE_TO_MENTORS[fallbackStyle] || []) : [];
+        const fallbackId    = fallbackPair.find(id => id !== trainedMentorId) || fallbackPair[0];
+        nextMentor = fallbackId ? MENTORS[fallbackId] : null;
+        nextTag    = "다음 훈련 추천";
+        nextReason = nextMentor
+          ? `${trainedMentor.name} 렌즈 훈련 완료! ${nextMentor.name}의 ${nextMentor.styleName}으로 사고를 넓혀보세요.`
+          : "";
+      }
+
+      if (!nextMentor) return;
+
+      // ── 카피 변형: 훈련 총횟수 기반 ──
+      const milestone = sessionCount === 1
+        ? "첫 훈련을 마쳤습니다 🎉"
+        : sessionCount % 5 === 0
+          ? `${sessionCount}회 훈련 달성! 🏆`
+          : `${sessionCount}번째 훈련 완료`;
+
+      bannerEl.hidden = false;
+      bannerEl.innerHTML = `
+        <div class="post-train-banner" id="postTrainBannerInner">
+          <div class="post-train-icon-wrap">${getMentorIcon(nextMentor.id)}</div>
+          <div class="post-train-body">
+            <div class="post-train-eyebrow">${escapeHtml(nextTag)}</div>
+            <p class="post-train-title">${escapeHtml(milestone)} — 다음은 <strong>${escapeHtml(nextMentor.name)}</strong> 렌즈를 추천합니다</p>
+            <p class="post-train-desc">${escapeHtml(nextReason)}</p>
+            <a href="train.html?mentor=${nextMentor.id}" class="post-train-next-btn">
+              ${escapeHtml(nextMentor.name)} 렌즈로 훈련 →
+            </a>
+          </div>
+          <button class="post-train-dismiss" aria-label="배너 닫기"
+            onclick="this.closest('.post-train-banner').style.display='none'">×</button>
+        </div>`;
+    }
+
+
+    function pad(n) { return String(n).padStart(2, "0"); }
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => (
+        { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[c]
+      ));
+    }
+  </script>
+</body>
+</html>

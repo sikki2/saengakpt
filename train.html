@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>생각PT — 위인 렌즈 훈련</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+  <link rel="stylesheet" href="https://hangeul.pstatic.net/hangeul_static/css/gmarket-sans.css" />
+  <link rel="stylesheet" href="css/main.css" />
+  <style>
+    .page-train { background:var(--color-bg); padding-bottom:96px; }
+
+    /* 위인 선택 그리드 */
+    .train-select-title { font-size:22px; font-weight:700; text-align:center; margin-bottom:8px; color:var(--color-ink); }
+    .train-select-sub   { text-align:center; color:var(--color-text-muted); font-size:15px; margin-bottom:28px; }
+    .train-mentor-grid  { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+    @media(min-width:540px){ .train-mentor-grid{ grid-template-columns:repeat(4,1fr); } }
+    .train-mentor-card  {
+      background:#fff; border:2px solid var(--color-line); border-radius:16px;
+      padding:16px 12px 14px; text-align:center; cursor:pointer;
+      transition:border-color .18s ease, box-shadow .18s ease, transform .15s ease;
+    }
+    .train-mentor-card:hover { border-color:var(--card-accent); box-shadow:0 4px 16px rgba(0,0,0,.08); transform:translateY(-2px); }
+    .train-mentor-card.is-selected { border-color:var(--card-accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--card-accent) 18%,transparent); }
+    .train-card-icon    { width:72px; height:72px; margin:0 auto 10px; border-radius:50%; overflow:hidden; }
+    .train-card-icon svg{ width:100%; height:100%; }
+    .train-card-name    { font-size:15px; font-weight:700; color:var(--color-ink); margin-bottom:3px; }
+    .train-card-style   { font-size:12px; font-weight:700; color:var(--card-accent); letter-spacing:.04em; }
+
+    /* 위인 인트로 */
+    .train-mentor-dot   { display:inline-flex; align-items:center; gap:8px; padding:5px 12px; border-radius:999px; background:color-mix(in srgb,var(--mentor-accent,var(--color-amber-500)) 14%,white); color:color-mix(in srgb,var(--mentor-accent,var(--color-amber-500)) 70%,black); font-size:13px; font-weight:700; margin-bottom:14px; }
+    .train-mentor-dot::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--mentor-accent,var(--color-amber-500)); }
+    .train-sub-progress { font-size:13px; color:var(--color-text-muted); font-weight:600; letter-spacing:.02em; }
+    .train-intro-wrap   { text-align:center; }
+    .train-intro-icon   { width:96px; height:96px; margin:8px auto 14px; border-radius:50%; overflow:hidden; }
+    .train-intro-icon svg{ width:100%; height:100%; }
+    .train-intro-name   { font-size:14px; color:var(--color-text-muted); font-weight:700; letter-spacing:.08em; margin-bottom:8px; }
+    .train-intro-slogan { font-family:"Gmarket Sans","Pretendard Variable",sans-serif; font-size:21px; font-weight:700; text-align:center; margin:4px 0 18px; color:var(--color-ink); line-height:1.5; }
+    .train-intro-body   { text-align:center; color:var(--color-text-muted); line-height:1.7; margin-bottom:22px; font-size:15px; }
+    .train-intro-notice { background:var(--color-amber-50); border-left:3px solid var(--color-amber-400); padding:12px 16px; border-radius:8px; font-size:13.5px; color:var(--color-amber-800); line-height:1.6; text-align:left; }
+
+    /* 입력 */
+    .train-short-input  { width:100%; padding:14px 16px; border:1.5px solid var(--color-line); border-radius:12px; font:inherit; font-size:16px; background:#fff; transition:border-color .18s ease; margin-top:8px; }
+    .train-short-input:focus { outline:none; border-color:var(--mentor-accent,var(--color-amber-500)); box-shadow:0 0 0 3px color-mix(in srgb,var(--mentor-accent,var(--color-amber-500)) 18%,transparent); }
+    .train-list-input   { display:flex; flex-direction:column; gap:10px; margin-top:8px; }
+    .train-list-row     { display:flex; align-items:center; gap:12px; }
+    .train-list-num     { flex:0 0 26px; height:26px; border-radius:50%; background:color-mix(in srgb,var(--mentor-accent,var(--color-amber-500)) 18%,white); color:color-mix(in srgb,var(--mentor-accent,var(--color-amber-500)) 70%,black); display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; }
+    .train-list-row input { flex:1; padding:11px 14px; border:1.5px solid var(--color-line); border-radius:10px; font:inherit; background:#fff; transition:border-color .18s ease; min-width:0; }
+    .train-list-row input:focus { outline:none; border-color:var(--mentor-accent,var(--color-amber-500)); box-shadow:0 0 0 3px color-mix(in srgb,var(--mentor-accent,var(--color-amber-500)) 18%,transparent); }
+    .train-skip-line    { text-align:center; margin-top:14px; }
+    .train-skip-btn     { background:none; border:none; color:var(--color-text-muted); font-size:14px; cursor:pointer; padding:6px 10px; border-radius:6px; transition:color .15s,background .15s; }
+    .train-skip-btn:hover { color:var(--color-amber-700); background:var(--color-amber-50); }
+    .train-skip-btn u   { text-decoration:underline; }
+
+    /* 오버레이 */
+    .train-overlay      { position:fixed; inset:0; background:rgba(255,251,245,.94); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; z-index:999; animation:fadeIn .25s ease; }
+    .train-overlay[hidden]{ display:none; }
+    @keyframes fadeIn   { from{opacity:0} to{opacity:1} }
+    .train-overlay-inner{ text-align:center; max-width:320px; padding:0 24px; }
+    .train-spinner      { width:52px; height:52px; border:4px solid var(--color-amber-100); border-top-color:var(--color-amber-500); border-radius:50%; animation:spin .8s linear infinite; margin:0 auto 22px; }
+    @keyframes spin     { to{transform:rotate(360deg)} }
+    .train-overlay-title{ font-size:18px; font-weight:700; color:var(--color-ink); margin-bottom:8px; }
+    .train-overlay-sub  { font-size:14px; color:var(--color-text-muted); line-height:1.6; }
+
+    @media(max-width:480px){
+      .train-intro-slogan{ font-size:18px; }
+    }
+  
+    /* ── 난이도 선택 칩 ── */
+    .level-select-wrap   { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--color-line); }
+    .level-select-title  { font-size: 13px; font-weight: 700; color: var(--color-ink); margin-bottom: 10px; }
+    .level-chip-row      { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .level-chip          { background: var(--color-bg-alt); border: 1.5px solid var(--color-line); border-radius: 12px; padding: 10px 8px; cursor: pointer; text-align: left; transition: all .15s; }
+    .level-chip:hover    { border-color: var(--mentor-accent); background: color-mix(in srgb, var(--mentor-accent) 5%, white); }
+    .level-chip.is-active{ border-color: var(--mentor-accent); background: color-mix(in srgb, var(--mentor-accent) 10%, white); }
+    .level-chip-label    { display: block; font-size: 13px; font-weight: 700; color: var(--color-ink); margin-bottom: 3px; }
+    .level-chip.is-active .level-chip-label { color: var(--mentor-accent); }
+    .level-chip-desc     { display: block; font-size: 11px; color: var(--color-text-muted); line-height: 1.4; }
+    .level-select-hint   { font-size: 12px; color: var(--color-text-muted); margin-top: 10px; }
+
+    /* ── 질문 화면 레벨 배지 ── */
+    .train-level-badge   { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; padding: 2px 8px; border-radius: 999px; letter-spacing: .04em; }
+
+    @media(max-width: 480px) {
+      .level-chip-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body class="page-train">
+  <header class="site-header is-scrolled">
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="생각PT 홈">
+        <span class="brand-mark">●</span><span class="brand-name">생각PT</span>
+      </a>
+      <a href="index.html" class="diag-close" aria-label="훈련 닫고 홈으로">×</a>
+    </div>
+  </header>
+
+  <div class="diag-progress-wrap" id="progressWrap">
+    <div class="container">
+      <div class="diag-progress-meta">
+        <span id="stepLabel" class="diag-step-label">Step 1/9</span>
+        <span id="stepPct"   class="diag-step-pct">11%</span>
+      </div>
+      <div class="diag-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="11" id="progressBar">
+        <div class="diag-progress-fill" id="progressFill" style="width:11%"></div>
+      </div>
+    </div>
+  </div>
+
+  <main class="diag-main">
+    <div class="container diag-container">
+      <section id="trainSlot" class="diag-slot" aria-live="polite"></section>
+    </div>
+  </main>
+
+  <div class="diag-action-bar" id="actionBar">
+    <div class="container diag-action-inner">
+      <button type="button" class="btn btn-ghost"   id="btnPrev" disabled>← 이전</button>
+      <button type="button" class="btn btn-primary" id="btnNext">시작하기 →</button>
+    </div>
+  </div>
+
+  <div class="train-overlay" id="loadingOverlay" hidden aria-live="polite">
+    <div class="train-overlay-inner">
+      <div class="train-spinner" aria-hidden="true"></div>
+      <p class="train-overlay-title">당신의 답을 분석하고 있어요</p>
+      <p class="train-overlay-sub">생각의 깊이를 채점하고 AI 초안과 비교 중입니다. 잠시만요.</p>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/config.js" onerror="window.__cfgMissing=true"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/api.js"></script>
+  <script>
+    /* =========================================================
+       train.html 컨트롤러
+       step: -1=위인선택, 0=인트로, 1=상황, 2=AI초안, 3~7=5단, 8=회고
+       ========================================================= */
+    const TOTAL = 9;
+
+    const state = {
+      step: -1,
+      mentorId: null,
+      mentor: null,
+      questionSet: null,
+      situation: "",
+      level: "beginner",      // beginner | intermediate | advanced
+      aiDraft: "",
+      answers: {1:"",2:"",3:"",4:"",5:""},
+      reflection: "",
+      depthScores: null,
+      diffSummaryObj: null,
+      scoringMode: "",
+      scoringPromise: null,
+    };
+
+    /* ---------- 초기 위인 결정 ---------- */
+    (function init() {
+      const params = new URLSearchParams(location.search);
+      const q = params.get("mentor");
+      if (q && MENTORS[q]) {
+        applyMentor(q);
+      } else {
+        const diag = SaengakStorage.getDiagnosis();
+        if (diag && diag.topMentor && MENTORS[diag.topMentor]) {
+          applyMentor(diag.topMentor);
+        }
+        // mentor 없으면 step=-1(선택 화면)으로 유지
+      }
+      // 진단 Q6 자동 채움
+      const diag2 = SaengakStorage.getDiagnosis();
+      if (diag2 && diag2.q6) state.situation = diag2.q6;
+    })();
+
+    function applyMentor(id) {
+      state.mentorId = id;
+      state.mentor = MENTORS[id];
+      state.questionSet = TRAINING_QUESTIONS[id];
+      state.step = 0;
+      document.documentElement.style.setProperty("--mentor-accent", `var(${state.mentor.colorVar})`);
+    }
+
+    /* ---------- DOM ---------- */
+    const slot        = document.getElementById("trainSlot");
+    const btnPrev     = document.getElementById("btnPrev");
+    const btnNext     = document.getElementById("btnNext");
+    const stepLabel   = document.getElementById("stepLabel");
+    const stepPct     = document.getElementById("stepPct");
+    const progressFill= document.getElementById("progressFill");
+    const progressBar = document.getElementById("progressBar");
+    const progressWrap= document.getElementById("progressWrap");
+    const actionBar   = document.getElementById("actionBar");
+    const overlay     = document.getElementById("loadingOverlay");
+
+    /* ---------- 유틸 ---------- */
+    function esc(s){ return (s||"").toString().replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+
+    /* icons.js의 getMentorIcon 래퍼 (크기 클래스 포함) */
+    function mentorIconDiv(mentorId, cls) {
+      return `<div class="${cls}">${getMentorIcon(mentorId)}</div>`;
+    }
+
+    function mentorDot(label) {
+      return `<span class="train-mentor-dot">${esc(state.mentor.name)}의 렌즈${label?" · "+esc(label):""}</span>`;
+    }
+
+    /* ─────────────────────────────────────────────────────────
+       개인화 placeholder 생성
+       situation 문장에서 핵심 명사를 추출하고,
+       레벨(beginner/intermediate/advanced)에 맞는 힌트로 조합.
+       ──────────────────────────────────────────────────────── */
+    function buildPlaceholders(mentorId, situation, level) {
+      // situation에서 핵심 키워드 추출 (첫 10단어 내 명사류)
+      const words   = (situation || "").replace(/[\-_·,。、]/g, " ").split(/\s+/).filter(w => w.length >= 2);
+      const keyword = words.slice(0, 4).join(" ").slice(0, 20) || "내 결과물";
+
+      const LEVEL_HINT = {
+        beginner:     { tag: "입문",  sfx: "가장 익숙한 예시를 먼저 써보세요." },
+        intermediate: { tag: "중급",  sfx: "한 단계 더 구체적으로 파고들어 보세요." },
+        advanced:     { tag: "심화",  sfx: "전제 자체를 의심하고 새 프레임으로 접근해 보세요." },
+      };
+      const hint = LEVEL_HINT[level] || LEVEL_HINT.beginner;
+
+      // 위인별 placeholder 세트 (situation + level 반영)
+      const MAP = {
+        davinci: [
+          `예) "${keyword}"의 핵심 단어 한 개`,
+          `예) 스포츠, 건축, 요리 — ${keyword}과 전혀 다른 분야`,
+          `예) 중력은 거리 제곱에 반비례한다 / ${hint.sfx}`,
+          `${keyword}에 그 규칙을 적용하면? — ${hint.sfx}`,
+          `연결에서 생긴 가장 신선한 아이디어 한 가지 / ${hint.sfx}`,
+        ],
+        edison: [
+          `${keyword}에서 가장 마음에 걸리는 부분 1개 / ${hint.sfx}`,
+          `예) 토스 송금 UX — ${keyword}을 더 잘 해결한 사례`,
+          `그 사례가 구체적으로 무엇을 다르게 했는지 / ${hint.sfx}`,
+          `${keyword}에 적용하면? 변경 전·후로 / ${hint.sfx}`,
+          `관찰을 통해 발견한 핵심 인사이트 한 줄 / ${hint.sfx}`,
+        ],
+        jobs: [
+          `${keyword}에 있는 구성 요소를 모두 나열 / ${hint.sfx}`,
+          `없애도 ${keyword}의 핵심이 유지되는 것 3개`,
+          `나머지 중 진짜 핵심 1개 — 이유도 함께 / ${hint.sfx}`,
+          `그 핵심 하나로만 ${keyword}을 다시 정의하면?`,
+          `${keyword}의 가치를 단 한 문장으로 / ${hint.sfx}`,
+        ],
+        dyson: [
+          `${keyword}에서 당연하게 여기는 가정 / ${hint.sfx}`,
+          `"${keyword}이 반대라면?" / ${hint.sfx}`,
+          `뒤집었을 때 생기는 가능성과 문제 / ${hint.sfx}`,
+          `실제로 해볼 수 있는 것 1개 — 이유도 / ${hint.sfx}`,
+          `뒤집은 가정을 적용한 새 아이디어 / ${hint.sfx}`,
+        ],
+        tesla: [
+          `완성된 ${keyword}을 한 단어로`,
+          `${keyword} 앞에 선 사람의 표정·말·행동을 영화처럼 묘사 / ${hint.sfx}`,
+          `${keyword}이 없었을 때와 무엇이 달라졌나 / ${hint.sfx}`,
+          `그 장면이 실현되려면 지금 없는 것 3가지`,
+          `오늘 당장 만들 수 있는 ${keyword}의 첫 조각`,
+        ],
+        picasso: [
+          `${keyword}의 구성 요소 3가지 / ${hint.sfx}`,
+          `그 중 하나를 완전히 다른 방식으로 표현 / ${hint.sfx}`,
+          `조각을 다시 이을 때 기존과 다른 조합 / ${hint.sfx}`,
+          `해체 후 달라지는 점 3가지 / ${hint.sfx}`,
+          `해체 전·후 ${keyword}의 핵심 변화를 한 줄로`,
+        ],
+        curie: [
+          `${keyword}에서 가장 해결이 안 된 부분 / ${hint.sfx}`,
+          `해결이 안 되는 이유 3가지 / ${hint.sfx}`,
+          `아직 시도해보지 않은 방법 / ${hint.sfx}`,
+          `오늘 30분 안에 할 수 있는 가장 작은 실험 / ${hint.sfx}`,
+          `이 실험을 통해 알고 싶은 것 — 가설 한 줄`,
+        ],
+        gogh: [
+          `${keyword}으로 사람들이 느끼길 바라는 감각·감정 / ${hint.sfx}`,
+          `그 감각을 전달하는 지금 요소 3가지`,
+          `가장 약한 요소와 강화 방법 / ${hint.sfx}`,
+          `다른 감각으로 번역하면 어떤 형태? / ${hint.sfx}`,
+          `${keyword}이 전달하는 감각을 단 한 단어로`,
+        ],
+      };
+
+      return (MAP[mentorId] || MAP.davinci).map((ph, i) => ({
+        placeholder: ph,
+        levelTag: i === 0 ? hint.tag : null,   // 첫 질문에만 레벨 태그 표시
+      }));
+    }
+
+    function composeUserAnswer() {
+      return [1,2,3,4,5].map(n=>(state.answers[n]||"").toString().trim()).filter(Boolean).join("\n\n");
+    }
+
+    /* ---------- 진행률 ---------- */
+    function updateProgress() {
+      if (state.step < 0) {
+        progressWrap.style.visibility = "hidden";
+        actionBar.style.display = "none";
+        return;
+      }
+      progressWrap.style.visibility = "visible";
+      actionBar.style.display = "";
+      const cur = state.step + 1;
+      const pct = Math.round((cur / TOTAL) * 100);
+      stepLabel.textContent = `Step ${cur}/${TOTAL}`;
+      stepPct.textContent = `${pct}%`;
+      progressFill.style.width = pct + "%";
+      progressBar.setAttribute("aria-valuenow", pct);
+    }
+
+    /* ---------- 렌더 ---------- */
+    function render() {
+      updateProgress();
+      if (state.step < 0)           { renderMentorSelect(); return; }
+      switch (state.step) {
+        case 0: renderIntro();       break;
+        case 1: renderSituation();   break;
+        case 2: renderAiDraft();     break;
+        case 3: case 4: case 5: case 6: case 7:
+          renderQuestion(state.step - 2); break;
+        case 8: renderReflection();  break;
+      }
+      btnPrev.disabled = state.step === 0;
+      btnNext.textContent = state.step === 8 ? "저장하고 결과 보기 →"
+                          : state.step === 0 ? "시작하기 →"
+                          : "다음 →";
+      updateNextEnabled();
+      window.scrollTo({top:0, behavior:"smooth"});
+    }
+
+    /* ── 위인 선택 화면 ─────────────────────────────── */
+    function renderMentorSelect() {
+      btnPrev.disabled = true;
+      btnNext.disabled = true;
+
+      const cards = Object.values(MENTORS).map(m => {
+        return `
+          <button type="button" class="train-mentor-card" data-mentor="${esc(m.id)}" style="--card-accent:var(${m.colorVar})" aria-label="${esc(m.name)} · ${esc(m.styleName)} 선택">
+            <div class="train-card-icon">${getMentorIcon(m.id)}</div>
+            <p class="train-card-name">${esc(m.name)}</p>
+            <p class="train-card-style">${esc(m.styleName)}</p>
+          </button>`;
+      }).join("");
+
+      slot.innerHTML = `
+        <div style="padding:8px 0 24px">
+          <h2 class="train-select-title">오늘의 사고 렌즈를 고르세요</h2>
+          <p class="train-select-sub">위인의 사고 방식을 빌려 15분간 훈련합니다.</p>
+          <div class="train-mentor-grid">${cards}</div>
+        </div>`;
+
+      slot.querySelectorAll(".train-mentor-card").forEach(btn => {
+        btn.addEventListener("click", () => {
+          applyMentor(btn.dataset.mentor);
+          render();
+        });
+      });
+    }
+
+    /* ── Step 0: 인트로 ────────────────────────────── */
+    function renderIntro() {
+      slot.innerHTML = `
+        <article class="diag-card">
+          <div class="train-intro-wrap">
+            <div class="train-intro-icon">${getMentorIcon(state.mentor.id)}</div>
+            <p class="train-intro-name">${esc(state.mentor.name)} · ${esc(state.mentor.styleName)}</p>
+            <h2 class="train-intro-slogan">${esc(state.mentor.slogan)}</h2>
+            <p class="train-intro-body">${esc(state.mentor.intro)}</p>
+          </div>
+          <p class="train-intro-notice">
+            ⓘ 위인의 사고 방식을 빌린 <strong>창작 훈련</strong>입니다.
+            실제 인물의 발언이 아닌 사고의 패턴을 렌즈로 삼아 나만의 답을 만들어 봅니다.
+          </p>
+        </article>`;
+    }
+
+    /* ── Step 1: 상황 입력 + 난이도 선택 ──────────── */
+    function renderSituation() {
+      const levels = [
+        { id: "beginner",     label: "입문",  desc: "처음 해보는 / 쉽게 시작" },
+        { id: "intermediate", label: "중급",  desc: "익숙하지만 더 깊이" },
+        { id: "advanced",     label: "심화",  desc: "전제를 깨고 새 프레임" },
+      ];
+      const chips = levels.map(l =>
+        "<button type=\"button\" class=\"level-chip" + (state.level === l.id ? " is-active" : "") +
+        "\" data-level=\"" + l.id + "\">" +
+        "<span class=\"level-chip-label\">" + l.label + "</span>" +
+        "<span class=\"level-chip-desc\">" + l.desc + "</span>" +
+        "</button>"
+      ).join("");
+
+      slot.innerHTML =
+        "<article class=\"diag-card\">" +
+          "<div class=\"diag-scenario\"><span class=\"diag-q-num\">S1</span><p class=\"diag-scenario-text\">무엇을 만들고 있나요?</p></div>" +
+          "<h2 class=\"diag-question\">지금 만들고 싶거나, 막혀 있는 결과물을 한 문장으로 적어주세요.</h2>" +
+          "<p class=\"diag-hint\">진단에서 적은 내용이 있다면 자동으로 채워져 있습니다. 자유롭게 수정 가능합니다.</p>" +
+          "<textarea id=\"situationInput\" class=\"diag-textarea\" placeholder=\"예) 친환경 브랜드의 인스타그램 캠페인 콘텐츠를 만들고 싶다\" rows=\"4\" maxlength=\"200\">" + esc(state.situation) + "</textarea>" +
+          "<div class=\"diag-counter\"><span id=\"sitCounter\">" + state.situation.length + "</span> / 200</div>" +
+          "<div class=\"level-select-wrap\">" +
+            "<p class=\"level-select-title\">훈련 난이도를 선택하세요</p>" +
+            "<div class=\"level-chip-row\">" + chips + "</div>" +
+            "<p class=\"level-select-hint\" id=\"levelHint\">질문의 깊이와 힌트 수준이 달라집니다.</p>" +
+          "</div>" +
+        "</article>";
+
+      const ta = document.getElementById("situationInput");
+      ta.addEventListener("input", e => {
+        state.situation = e.target.value;
+        document.getElementById("sitCounter").textContent = state.situation.length;
+        updateNextEnabled();
+      });
+
+      // 난이도 칩 클릭
+      slot.querySelectorAll(".level-chip").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.level = btn.dataset.level;
+          slot.querySelectorAll(".level-chip").forEach(b => b.classList.toggle("is-active", b === btn));
+          const descs = { beginner: "기본 힌트와 예시 중심으로 안내합니다.", intermediate: "한 단계 더 구체적인 관점을 요구합니다.", advanced: "전제를 의심하고 프레임을 깨는 수준으로 진행합니다." };
+          document.getElementById("levelHint").textContent = descs[state.level] || "";
+        });
+      });
+
+      setTimeout(() => ta.focus(), 50);
+    }
+
+    /* ── Step 2: AI 초안 ───────────────────────────── */
+    function renderAiDraft() {
+      slot.innerHTML = `
+        <article class="diag-card">
+          <div class="diag-scenario"><span class="diag-q-num">S2</span><p class="diag-scenario-text">AI에게 먼저 물어봤다면, 그 답을 붙여주세요.</p></div>
+          <h2 class="diag-question">ChatGPT·Claude·제미나이 등에서 받은 초안이 있나요?</h2>
+          <p class="diag-hint">훈련이 끝난 뒤 당신의 답과 나란히 비교됩니다. 없어도 진행 가능합니다.</p>
+          <textarea id="aiDraftInput" class="diag-textarea" placeholder="(선택) AI가 만들어준 초안을 그대로 붙여넣어 주세요" rows="7" maxlength="2000">${esc(state.aiDraft)}</textarea>
+          <div class="diag-counter"><span id="aiCounter">${state.aiDraft.length}</span> / 2000</div>
+          <div class="train-skip-line">
+            <button type="button" class="train-skip-btn" id="btnSkipAi">AI 초안 없이 진행 <u>→</u></button>
+          </div>
+        </article>`;
+      const ta = document.getElementById("aiDraftInput");
+      ta.addEventListener("input", e => { state.aiDraft = e.target.value; document.getElementById("aiCounter").textContent = e.target.value.length; updateNextEnabled(); });
+      document.getElementById("btnSkipAi").addEventListener("click", () => { state.aiDraft = ""; goNext(); });
+      setTimeout(() => ta.focus(), 50);
+    }
+
+    /* ── Step 3~7: 5단 질문 (개인화 placeholder 적용) ── */
+    function renderQuestion(subStep) {
+      const def = state.questionSet.steps[subStep - 1];
+      const cur = state.answers[subStep] || "";
+      const phs = buildPlaceholders(state.mentorId, state.situation, state.level);
+      const ph  = phs[subStep - 1] ? phs[subStep - 1].placeholder : def.placeholder;
+
+      // 레벨 배지 (첫 질문에만)
+      const LEVEL_COLORS = { beginner: "#10B981", intermediate: "#F59E0B", advanced: "#EF4444" };
+      const LEVEL_NAMES  = { beginner: "입문", intermediate: "중급", advanced: "심화" };
+      const levelBadge = subStep === 1
+        ? "<span class=\"train-level-badge\" style=\"background:" + (LEVEL_COLORS[state.level]||"#10B981") + ";\">" + (LEVEL_NAMES[state.level]||"입문") + "</span>"
+        : "";
+
+      let bodyHtml = "";
+      if (def.type === "short") {
+        bodyHtml = "<input type=\"text\" id=\"answerInput\" class=\"train-short-input\" placeholder=\"" + esc(ph) + "\" maxlength=\"80\" value=\"" + esc(cur) + "\"/>";
+      } else if (def.type === "long") {
+        bodyHtml = "<textarea id=\"answerInput\" class=\"diag-textarea\" placeholder=\"" + esc(ph) + "\" rows=\"6\" maxlength=\"600\">" + esc(cur) + "</textarea><div class=\"diag-counter\"><span id=\"ansCounter\">" + cur.length + "</span> / 600</div>";
+      } else {
+        const count = def.type === "list3" ? 3 : 5;
+        const parts = cur.split("\n");
+        let rows = "";
+        for (let i = 0; i < count; i++) {
+          rows += "<div class=\"train-list-row\"><span class=\"train-list-num\">" + (i+1) + "</span><input type=\"text\" data-list-idx=\"" + i + "\" class=\"train-list-item\" placeholder=\"" + esc(ph) + "\" maxlength=\"100\" value=\"" + esc(parts[i]||"") + "\"/></div>";
+        }
+        bodyHtml = "<div class=\"train-list-input\" id=\"listInput\">" + rows + "</div>";
+      }
+
+      slot.innerHTML =
+        "<article class=\"diag-card\">" +
+          "<div style=\"display:flex;align-items:center;justify-content:space-between;margin-bottom:6px\">" +
+            mentorDot(state.mentor.styleName) +
+            "<div style=\"display:flex;align-items:center;gap:8px;\">" +
+              levelBadge +
+              "<span class=\"train-sub-progress\">Q" + subStep + " / 5</span>" +
+            "</div>" +
+          "</div>" +
+          "<h2 class=\"diag-question\">" + esc(def.label) + "</h2>" +
+          bodyHtml +
+        "</article>";
+
+      if (def.type === "short") {
+        const inp = document.getElementById("answerInput");
+        inp.addEventListener("input", e => { state.answers[subStep] = e.target.value; updateNextEnabled(); });
+        setTimeout(() => inp.focus(), 50);
+      } else if (def.type === "long") {
+        const ta = document.getElementById("answerInput");
+        ta.addEventListener("input", e => { state.answers[subStep] = e.target.value; document.getElementById("ansCounter").textContent = e.target.value.length; updateNextEnabled(); });
+        setTimeout(() => ta.focus(), 50);
+      } else {
+        const container = document.getElementById("listInput");
+        const inputs = container.querySelectorAll(".train-list-item");
+        const sync = () => { state.answers[subStep] = Array.from(inputs).map(el=>el.value).join("\n"); updateNextEnabled(); };
+        inputs.forEach((el, idx) => {
+          el.addEventListener("input", sync);
+          el.addEventListener("keydown", e => {
+            if (e.key === "Enter") { e.preventDefault(); const nx = inputs[idx+1]; if(nx) nx.focus(); else if(!btnNext.disabled) goNext(); }
+          });
+        });
+        setTimeout(() => inputs[0] && inputs[0].focus(), 50);
+      }
+    }
+
+    /* ── Step 8: 회고 ──────────────────────────────── */
+    function renderReflection() {
+      slot.innerHTML = `
+        <article class="diag-card">
+          <div class="diag-scenario"><span class="diag-q-num">S3</span><p class="diag-scenario-text">마지막입니다. 한 줄 회고를 남겨주세요.</p></div>
+          <h2 class="diag-question">오늘 훈련에서 가장 인상 깊었던 한 줄은? <small style="font-weight:400;color:var(--color-text-muted)">(선택)</small></h2>
+          <textarea id="reflectionInput" class="diag-textarea" placeholder="예) 관계없어 보이는 두 분야를 합치는 게 생각보다 어려웠다" rows="3" maxlength="200">${esc(state.reflection)}</textarea>
+          <div class="diag-counter"><span id="refCounter">${state.reflection.length}</span> / 200</div>
+        </article>`;
+      const ta = document.getElementById("reflectionInput");
+      ta.addEventListener("input", e => { state.reflection = e.target.value; document.getElementById("refCounter").textContent = e.target.value.length; });
+    }
+
+    /* ---------- 다음 버튼 활성 조건 ---------- */
+    function updateNextEnabled() {
+      if (state.step < 0) { btnNext.disabled = true; return; }
+      let ok = true;
+      switch (state.step) {
+        case 0: ok = true; break;
+        case 1: ok = state.situation.trim().length > 0; break;
+        case 2: ok = true; break;
+        case 3: case 4: case 5: case 6: case 7: {
+          const sub = state.step - 2;
+          const def = state.questionSet.steps[sub - 1];
+          const raw = (state.answers[sub] || "").toString();
+          if (def.type === "list3" || def.type === "list5") {
+            const count = def.type === "list3" ? 3 : 5;
+            const lines = raw.split("\n").map(s=>s.trim());
+            ok = lines.length >= count && lines.slice(0, count).every(s=>s.length > 0);
+          } else {
+            ok = raw.trim().length > 0;
+          }
+          break;
+        }
+        case 8: ok = true; break;
+      }
+      btnNext.disabled = !ok;
+    }
+
+    /* ---------- 채점 백그라운드 ---------- */
+    function kickOffScoring() {
+      if (state.scoringPromise) return;
+      const userAnswer = composeUserAnswer();
+      state.scoringPromise = Promise.all([
+        SaengakAPI.scoreDepth({ mentorId: state.mentorId, answers: state.answers }),
+        SaengakAPI.summarizeDiff({ aiDraft: state.aiDraft, userAnswer, mentorId: state.mentorId }),
+      ]).then(([depthRes, diffRes]) => {
+        state.depthScores = { freshness:depthRes.freshness, concreteness:depthRes.concreteness, connection:depthRes.connection, execution:depthRes.execution };
+        state.diffSummaryObj = diffRes;
+        const modes = [depthRes.mode, diffRes.mode].filter(m=>m&&m!=="skip");
+        state.scoringMode = modes.every(m=>m==="llm") ? "llm" : modes.every(m=>m==="fallback") ? "fallback" : "mixed";
+        return true;
+      }).catch(e => {
+        console.error("[train] scoring failed:", e);
+        state.depthScores = {freshness:3,concreteness:3,connection:3,execution:3};
+        state.diffSummaryObj = {text:null,mode:"skip"};
+        state.scoringMode = "fallback";
+        return true;
+      });
+    }
+
+    /* ---------- 네비게이션 ---------- */
+    function goNext() {
+      if (btnNext.disabled) return;
+      if (state.step < TOTAL - 1) {
+        if (state.step === 7) kickOffScoring();
+        state.step++;
+        render();
+      } else {
+        finish();
+      }
+    }
+    function goPrev() {
+      if (btnPrev.disabled) return;
+      if (state.step > 0) { state.step--; render(); }
+    }
+    btnPrev.addEventListener("click", goPrev);
+    btnNext.addEventListener("click", goNext);
+
+    /* ---------- 저장 ---------- */
+    async function finish() {
+      if (!state.scoringPromise) kickOffScoring();
+      overlay.hidden = false;
+      try {
+        await state.scoringPromise;
+        SaengakStorage.saveSession({
+          mentorId: state.mentorId,
+          mentorName: state.mentor.name,
+          situation: state.situation.trim(),
+          aiDraft: state.aiDraft.trim(),
+          answers: {...state.answers},
+          userAnswer: composeUserAnswer(),
+          reflection: state.reflection.trim(),
+          depthScores: state.depthScores,
+          diffSummary: state.diffSummaryObj ? state.diffSummaryObj.text : null,
+          scoringMode: state.scoringMode,
+        });
+        location.href = `result.html?from=train&mentor=${state.mentorId}&level=${encodeURIComponent(state.level)}`;
+      } catch (e) {
+        console.error("[train] finish failed:", e);
+        overlay.hidden = true;
+        alert("저장에 실패했어요. 다시 시도해 주세요.");
+      }
+    }
+
+    /* ---------- 키보드 ---------- */
+    document.addEventListener("keydown", e => {
+      if (!overlay.hidden) return;
+      if (state.step < 0) return;
+      const active = document.activeElement;
+      const isTA = active && active.tagName === "TEXTAREA";
+      const isListItem = active && active.classList.contains("train-list-item");
+      if (e.key === "Enter") {
+        if (isTA) return;
+        if (isListItem) return;
+        if (!btnNext.disabled) { e.preventDefault(); goNext(); }
+      }
+      if (e.key === "ArrowRight" && !isTA && !isListItem && !btnNext.disabled) goNext();
+      if (e.key === "ArrowLeft"  && !isTA && !isListItem && !btnPrev.disabled) goPrev();
+    });
+
+    /* ---------- 초기 렌더 ---------- */
+    render();
+  </script>
+</body>
+</html>
